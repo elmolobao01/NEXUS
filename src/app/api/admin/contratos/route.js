@@ -109,10 +109,11 @@ export async function PATCH(request) {
     if (!/^[0-9a-f-]{36}$/i.test(String(body.contractId || ""))) return json("Contrato inválido.", 400);
     const reason = String(body.reason || "").trim();
     if (reason.length < 10 || reason.length > 2000) return json("Informe uma justificativa com 10 a 2000 caracteres.", 400);
-    const check = await fetch(`${SUPABASE_URL}/rest/v1/nexus_contracts?select=contract_type&id=eq.${encodeURIComponent(body.contractId)}&limit=1`, { headers: supabaseHeaders(SERVICE_ROLE_KEY), cache: "no-store" });
+    const check = await fetch(`${SUPABASE_URL}/rest/v1/nexus_contracts?select=contract_type,billing_exempt&id=eq.${encodeURIComponent(body.contractId)}&limit=1`, { headers: supabaseHeaders(SERVICE_ROLE_KEY), cache: "no-store" });
     if (!check.ok) return json("Não foi possível validar o contrato.", 503);
     const contract = (await check.json())?.[0];
     if (!contract) return json("Contrato não encontrado.", 404);
+    if (action === "renew" && contract.billing_exempt) return json("Renovação de contrato isento requer regularização administrativa específica.", 409);
     if (contract.contract_type === "institutional") {
       if (actor.profile !== "NEXUS_ROOT" || actor.organization_id !== PLATFORM) return json("Operação exclusiva do MASTER.", 403);
       if (action === "renew") return json("Contrato institucional possui vigência indeterminada.", 400);
