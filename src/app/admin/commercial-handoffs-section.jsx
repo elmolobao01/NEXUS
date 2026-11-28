@@ -1,0 +1,12 @@
+"use client";
+import {useEffect,useState} from 'react';
+const labels={nova:'Nova solicitação',em_atendimento:'Em atendimento',aguardando_cliente:'Aguardando cliente',contratado:'Contratado',nao_convertido:'Não convertido'};
+const transitions={nova:['em_atendimento'],em_atendimento:['aguardando_cliente','contratado','nao_convertido'],aguardando_cliente:['em_atendimento','contratado','nao_convertido']};
+const money=n=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+export default function CommercialHandoffsSection(){
+ const [rows,setRows]=useState([]),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ async function load(){try{const r=await fetch('/api/admin/commercial-handoffs',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();setRows(d.rows);setError('');}catch{setError('Não foi possível consultar as solicitações.');}}
+ useEffect(()=>{load();const t=setInterval(load,30000);return()=>clearInterval(t);},[]);
+ async function update(row,to){setBusy(true);try{const r=await fetch('/api/admin/commercial-handoffs',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:row.id,from:row.status,to})});if(!r.ok)throw Error();await load();}catch{setError('Não foi possível atualizar. Recarregue a lista.');}finally{setBusy(false);}}
+ return <section className="root2-placeholder"><h2>Solicitações comerciais</h2><p>Intenções de contratação pelo WhatsApp institucional. Nenhum contrato ou cobrança é criado automaticamente.</p><button className="root2-button secondary" onClick={load}>Atualizar</button>{error&&<p role="alert">{error}</p>}{!rows.length&&!error&&<p>Nenhuma solicitação disponível.</p>}{rows.map(row=><article key={row.id} style={{border:'1px solid #8885',padding:16,marginTop:16,borderRadius:8}}><strong>{labels[row.status]}</strong><p>{row.proposal.segment} · {new Date(row.created_at).toLocaleString('pt-BR')}</p><p>WhatsApp: {row.contact_phone}</p><ul>{row.proposal.items?.map(item=><li key={item.code}>{item.name} — {money(item.price)}/mês</li>)}</ul><p><strong>Total mensal: {money(row.proposal.total)}</strong></p>{row.proposal.pendingWebsite&&<p>Website pendente de orçamento.</p>}<p><a href={`https://wa.me/${row.contact_phone}`} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a></p>{(transitions[row.status]||[]).map(to=><button key={to} disabled={busy} className="root2-button secondary" onClick={()=>update(row,to)}>{to==='em_atendimento'?'Assumir atendimento':labels[to]}</button>)}</article>)}</section>;
+}

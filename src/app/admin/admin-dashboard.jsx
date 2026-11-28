@@ -2,7 +2,8 @@
 
 import MasterContextSelector from "./master-context-selector";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import CommercialHandoffsSection from "./commercial-handoffs-section";
 import ClientsSection from "./clients-section";
 import ContractsSection from "./contracts-section";
 import ProductsSection from "./products-section";
@@ -30,6 +31,8 @@ export default function AdminDashboard() {
   const [menuAberto, setMenuAberto] = useState(false);
   const [novoClienteRequest, setNovoClienteRequest] = useState(0);
 
+  const [commercialCount,setCommercialCount]=useState(null);
+  useEffect(()=>{let active=true;async function refresh(){try{const r=await fetch('/api/admin/commercial-handoffs',{cache:'no-store'});const d=r.ok?await r.json():null;if(active)setCommercialCount(d?.newCount??null);}catch{if(active)setCommercialCount(null);}}refresh();const t=setInterval(refresh,30000);return()=>{active=false;clearInterval(t);};},[]);
   return (
     <main className="root2-layout">
       <aside className={`root2-sidebar ${menuAberto ? "is-open" : ""}`}>
@@ -99,6 +102,7 @@ export default function AdminDashboard() {
 
           <div className="root2-user-area">
             <MasterContextSelector />
+            <button type="button" className="root2-alert-button" onClick={()=>setSecao("Solicitações comerciais")} title="Solicitações comerciais"><span>{commercialCount??"—"}</span> Comercial</button>
             <button
               type="button"
               className="root2-alert-button"
@@ -166,6 +170,8 @@ export default function AdminDashboard() {
 
               <RecentClients clientes={ultimosClientes} />
             </>
+          ) : secao === "Solicitações comerciais" ? (
+            <CommercialHandoffsSection />
           ) : secao === "Clientes" ? (
             <ClientsSection openRequest={novoClienteRequest} />
           ) : secao === "Contratos" ? (

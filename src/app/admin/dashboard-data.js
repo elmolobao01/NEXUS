@@ -135,6 +135,7 @@ export const alertasRoot = [
 export const navegacaoRoot = [
   "Visão executiva",
   "Clientes",
+  "Solicitações comerciais",
   "Contratos",
   "Planos e módulos",
   "Financeiro",
