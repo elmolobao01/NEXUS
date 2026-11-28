@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import "./clients-responsaveis.css";
+import { normalizeDocument, isValidDocument } from "../../core/clientes/documentos.mjs";
 
 const SEGMENTOS = [
   "Governamental",
@@ -94,12 +95,8 @@ function formatCpf(value = "") {
 }
 
 function formatCnpj(value = "") {
-  const digits = onlyDigits(value).slice(0, 14);
-  return digits
-    .replace(/^(\d{2})(\d)/, "$1.$2")
-    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
-    .replace(/\.(\d{3})(\d)/, ".$1/$2")
-    .replace(/(\d{4})(\d)/, "$1-$2");
+  const d = normalizeDocument(value, "CNPJ").slice(0,14);
+  return [d.slice(0,2), d.slice(2,5), d.slice(5,8), d.slice(8,12), d.slice(12)].reduce((out, part, i) => part ? out + ["", ".", ".", "/", "-"][i] + part : out, "");
 }
 
 function formatDocument(value, type) {
@@ -118,50 +115,6 @@ function formatPhone(value = "") {
   return digits
     .replace(/^(\d{2})(\d)/, "($1) $2")
     .replace(/(\d{5})(\d)/, "$1-$2");
-}
-
-function isValidCpf(value) {
-  const cpf = onlyDigits(value);
-  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
-
-  for (let t = 9; t < 11; t += 1) {
-    let sum = 0;
-    for (let i = 0; i < t; i += 1) {
-      sum += Number(cpf[i]) * ((t + 1) - i);
-    }
-    let digit = (sum * 10) % 11;
-    if (digit === 10) digit = 0;
-    if (digit !== Number(cpf[t])) return false;
-  }
-
-  return true;
-}
-
-function isValidCnpj(value) {
-  const cnpj = onlyDigits(value);
-  if (cnpj.length !== 14 || /^(\d)\1{13}$/.test(cnpj)) return false;
-
-  const calc = (base) => {
-    let factor = base.length - 7;
-    let total = 0;
-    for (const digit of base) {
-      total += Number(digit) * factor--;
-      if (factor < 2) factor = 9;
-    }
-    const rest = total % 11;
-    return rest < 2 ? 0 : 11 - rest;
-  };
-
-  const d1 = calc(cnpj.slice(0, 12));
-  const d2 = calc(cnpj.slice(0, 12) + d1);
-  return cnpj.endsWith(`${d1}${d2}`);
-}
-
-function isValidDocument(value, type) {
-  if (!value) return true;
-  if (type === "CPF") return isValidCpf(value);
-  if (type === "CNPJ") return isValidCnpj(value);
-  return onlyDigits(value).length > 0;
 }
 
 function formatDate(value) {
@@ -251,7 +204,7 @@ export default function ClientsSection() {
       legalName: client.legal_name || "",
       tradeName: client.trade_name || "",
       documentType: client.document_type || "CNPJ",
-      documentNumber: onlyDigits(client.document_number || ""),
+      documentNumber: normalizeDocument(client.document_number, client.document_type),
       email: client.email || "",
       phone: onlyDigits(client.phone || ""),
       segment: client.segment || "Educação",
@@ -407,7 +360,7 @@ export default function ClientsSection() {
         body: JSON.stringify({
           ...(editingClientId ? { clientId: editingClientId } : {}),
           ...form,
-          documentNumber: onlyDigits(form.documentNumber),
+          documentNumber: normalizeDocument(form.documentNumber, form.documentType),
           phone: onlyDigits(form.phone),
           responsaveis: responsaveis.map((item) => ({
             name: item.name.trim(),
@@ -706,12 +659,12 @@ export default function ClientsSection() {
                 <label>
                   <span>Documento</span>
                   <input
-                    inputMode="numeric"
+                    inputMode={form.documentType === "CNPJ" ? "text" : "numeric"}
                     value={formatDocument(form.documentNumber, form.documentType)}
                     onChange={(event) =>
                       setForm({
                         ...form,
-                        documentNumber: onlyDigits(event.target.value),
+                        documentNumber: normalizeDocument(event.target.value, form.documentType),
                       })
                     }
                     placeholder={documentPlaceholder}
