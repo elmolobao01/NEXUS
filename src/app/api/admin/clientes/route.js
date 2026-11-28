@@ -1,3 +1,4 @@
+import { normalizeDocument, isValidDocument } from "../../../../core/clientes/documentos.mjs";
 import { NextResponse } from "next/server";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -659,6 +660,7 @@ export async function POST(request) {
     if (!root) return json("Acesso não autorizado.", 403);
 
     const body = await request.json();
+    if (!isValidDocument(body.documentNumber, body.documentType || "CNPJ")) return json("Documento inválido.", 400);
     const access = body.access || {};
 
     if (access.enabled && !SUPABASE_SERVICE_ROLE_KEY) {
@@ -673,7 +675,7 @@ export async function POST(request) {
       p_legal_name: String(body.legalName || "").trim(),
       p_trade_name: String(body.tradeName || "").trim() || null,
       p_document_type: String(body.documentType || "CNPJ").trim(),
-      p_document_number: onlyDigits(body.documentNumber) || null,
+      p_document_number: normalizeDocument(body.documentNumber, body.documentType || "CNPJ") || null,
       p_email: normalizeEmail(body.email) || null,
       p_phone: onlyDigits(body.phone) || null,
       p_segment: String(body.segment || "").trim(),
@@ -822,11 +824,12 @@ export async function PUT(request) {
       return json("Cliente não encontrado.", before.status || 404);
     }
 
+    if ((body.documentNumber !== before.data.document_number || (body.documentType || "CNPJ") !== before.data.document_type) && !isValidDocument(body.documentNumber, body.documentType || "CNPJ")) return json("Documento inválido.", 400);
     const clientPayload = {
       legal_name: String(body.legalName || "").trim(),
       trade_name: String(body.tradeName || "").trim() || null,
       document_type: String(body.documentType || "CNPJ").trim(),
-      document_number: onlyDigits(body.documentNumber) || null,
+      document_number: normalizeDocument(body.documentNumber, body.documentType || "CNPJ") || null,
       email: normalizeEmail(body.email) || null,
       phone: onlyDigits(body.phone) || null,
       segment: String(body.segment || "").trim(),
