@@ -71,6 +71,9 @@ export default function AdminDashboard() {
             >
               <span aria-hidden="true">•</span>
               {item}
+              {item === "Solicitações comerciais" && commercialCount > 0 && (
+                <span className="root2-commercial-count" aria-label={`${commercialCount} novas solicitações`}>{commercialCount}</span>
+              )}
             </button>
           ))}
         </nav>
@@ -171,7 +174,7 @@ export default function AdminDashboard() {
               <RecentClients clientes={ultimosClientes} />
             </>
           ) : secao === "Solicitações comerciais" ? (
-            <CommercialHandoffsSection />
+            <CommercialHandoffsSection onCountChange={setCommercialCount} />
           ) : secao === "Clientes" ? (
             <ClientsSection openRequest={novoClienteRequest} />
           ) : secao === "Contratos" ? (
