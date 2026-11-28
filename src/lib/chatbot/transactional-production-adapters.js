@@ -151,7 +151,7 @@ export function createTransactionalProductionReader({
         }
       }
       if(institutional) console.info('gemini_commercial_response',{response_engine:result.engine,commercial_intent:kind||'other',gemini_enabled:process.env.CHATBOT_GEMINI_OPERATIONAL_ENABLED==='true'});
-      return { allow: true, reply: result.reply, response_type: result.type, response_engine: result.engine, options: institutional ? result.options : undefined, commercialContext: memory && Array.isArray(result.proposalCodes) ? {revision:memory.state.revision,codes:result.proposalCodes,profile:memory.profile} : undefined };
+      return { allow: true, reply: result.reply, response_type: result.type, response_engine: result.engine, options: institutional ? result.options : undefined, commercialHandoff: institutional ? result.commercialHandoff : undefined, commercialContext: memory && Array.isArray(result.proposalCodes) ? {revision:memory.state.revision,codes:result.proposalCodes,profile:memory.profile} : undefined };
     } catch {
       return { allow: false, reason: 'revalidation_unavailable' };
     }

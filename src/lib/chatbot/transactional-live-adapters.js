@@ -1,3 +1,4 @@
+import { registerCommercialHandoff, commercialHandoffPaused } from './commercial-handoff.js';
 import { saveCommercialMemory } from './commercial-memory.js';
 // Real transport adapters, deliberately NOT connected to a route or scheduler.
 // Caller must inject authorization and secrets. Importing this file has no side effects.
@@ -54,6 +55,7 @@ export function createTransactionalLiveAdapters({
       return { allow:false, reason:'pilot_scope_mismatch' };
     // Do NOT revalidate the wallet/outbound operation here: after reservation
     // the outbound operation necessarily exists, so that would block every send.
+    if (await commercialHandoffPaused({job,base,headers,fetchImpl})) return {allow:false,reason:'commercial_human_handoff'};
     const checked = await (pauseCheck || checkHumanPauseBeforeMetaSend)({
       organizationId:job.organization_id, phoneNumberId:job.phone_number_id,
       contactPhone:job.contact_phone, fetchImpl, supabaseUrl:base, serviceRoleKey,
@@ -85,7 +87,12 @@ export function createTransactionalLiveAdapters({
         return { allow:false, reason:'pilot_scope_mismatch' };
       return reader.revalidate(job);
     },
-    selectReply:reader.selectReply, humanPause,
+    selectReply: async (job,validated) => {
+      const selected = await reader.selectReply(job,validated);
+      if (!selected.allow || !validated.commercialHandoff) return selected;
+      if (await commercialHandoffPaused({job,base,headers,fetchImpl})) return {allow:false,reason:'commercial_human_handoff'};
+      return {...selected,reply:await registerCommercialHandoff({job,proposal:validated.commercialHandoff,base,headers,fetchImpl,originalReply:selected.reply})};
+    }, humanPause,
     reserve: async (org,key) => rpc('reserve',{p_organization_id:org,p_idempotency_key:key}),
     finalize: async (id,outcome,metaId,errorCode) => rpc('finalize',{p_operation_id:id,p_outcome:outcome,p_meta_message_id:metaId,p_error_code:errorCode}),
     finish: async (id,token,state,reason) => {
