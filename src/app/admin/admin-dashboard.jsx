@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import CommercialHandoffsSection from "./commercial-handoffs-section";
 import ClientsSection from "./clients-section";
+import FinanceiroSection from "./financeiro-section";
 import ContractsSection from "./contracts-section";
 import ProductsSection from "./products-section";
 import InfrastructureSection from "./infrastructure-section";
@@ -177,6 +178,8 @@ export default function AdminDashboard() {
             <CommercialHandoffsSection onCountChange={setCommercialCount} />
           ) : secao === "Clientes" ? (
             <ClientsSection openRequest={novoClienteRequest} />
+          ) : secao === "Financeiro" ? (
+            <FinanceiroSection />
           ) : secao === "Contratos" ? (
             <ContractsSection />
           ) : secao === "Planos e módulos" ? (
