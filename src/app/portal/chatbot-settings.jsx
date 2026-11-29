@@ -25,6 +25,9 @@ export default function ChatbotSettings({ canEdit, institutional = false }) {
   }
   async function connectWhatsapp() {
     if (!window.confirm("Iniciar autorização Meta em ambiente controlado? Isso não ativa o envio automático de mensagens.")) return;
+    const popup = window.open("about:blank", "_blank", "popup,width=760,height=780");
+    if (!popup) { setWhatsappStatus("Permita pop-ups para iniciar a autorização Meta."); return; }
+    popup.opener = null;
     setConnecting(true);
     try {
       const r = await fetch("/api/integrations/meta/start", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}" });
@@ -33,8 +36,12 @@ export default function ChatbotSettings({ canEdit, institutional = false }) {
       if (data.status !== "controlled_test_ready" || typeof data.authorization_url !== "string") throw Error("Autorização externa desabilitada no servidor. Nenhuma conexão foi iniciada.");
       const url = new URL(data.authorization_url);
       if (url.protocol !== "https:" || url.hostname !== "www.facebook.com" || url.pathname !== "/v26.0/dialog/oauth") throw Error("Destino de autorização inesperado.");
-      window.location.assign(url.toString());
-    } catch (e) { setWhatsappStatus(e.message); setConnecting(false); }
+      popup.location.replace(url.toString());
+      setWhatsappStatus("Conclua a autorização na janela da Meta. O portal permanecerá aberto.");
+      const timer = window.setInterval(() => {
+        if (popup.closed) { window.clearInterval(timer); setConnecting(false); loadWhatsapp(); }
+      }, 750);
+    } catch (e) { popup.close(); setWhatsappStatus(e.message); setConnecting(false); }
   }
   useEffect(() => { loadWhatsapp(); }, []);
   async function testChatbot() { setTesting(true); setTestResult(null); try { const r = await fetch("/api/portal/chatbot/preview", { method: "POST", headers: { ...contextHeaders, "Content-Type": "application/json" }, body: JSON.stringify({ message: testMessage, public_preview: institutional && publicPreview }) }); const data = await r.json(); if (!r.ok) throw Error(data.message); setTestResult(data.reply + (institutional ? "\n\nOrigem: " + (data.ai_used ? "Gemini" : data.type === "fallback" ? "Resposta alternativa" : data.type || "Regras") + (data.ai_diagnostic ? "\nDiagnóstico IA: " + data.ai_diagnostic.code + (data.ai_diagnostic.http_status ? " (HTTP " + data.ai_diagnostic.http_status + ")" : "") + (data.ai_diagnostic.finish_reason ? " — " + data.ai_diagnostic.finish_reason : "") : "") : "")); } catch(e) { setTestResult(e.message); } finally { setTesting(false); } }
