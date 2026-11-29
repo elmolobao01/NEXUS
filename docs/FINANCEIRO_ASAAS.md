@@ -1,0 +1,8 @@
+# Central Financeira ROOT — primeira entrega Sandbox
+1. Executar supabase/migrations/20261129_001_financeiro_root.sql no SQL Editor (uma vez).
+2. Publicar arquivos do pacote mantendo caminhos. Variáveis ASAAS_API_URL=https://api-sandbox.asaas.com/v3 e ASAAS_API_KEY (Sandbox), CRON_SECRET existente, ASAAS_WEBHOOK_TOKEN (segredo aleatório exclusivo, mínimo 32 caracteres recomendado). Nunca usar NEXT_PUBLIC para segredos.
+3. Após deployment Ready, ROOT no contexto Plataforma > Financeiro > Validar API.
+4. No Sandbox, configurar webhook para https://SEU-DOMINIO/api/webhooks/asaas com o mesmo token, eventos PAYMENT_CREATED, PAYMENT_UPDATED, PAYMENT_CONFIRMED, PAYMENT_RECEIVED, PAYMENT_OVERDUE, PAYMENT_REFUNDED e eventos de contestação disponíveis. Não configurar webhook de saque. Não enviar links a clientes.
+5. Programar um título de teste, processar emissões previstas e simular pagamento no Asaas. Conferir status no ROOT.
+
+Limites: ambiente real bloqueado no código; dados fictícios enviados ao Sandbox; cron diário processa até dois títulos por execução (botão manual permite continuar). Não há reemissão automática após falha ambígua; conciliar pela referência antes de qualquer intervenção. Contratos ativos e não isentos podem ser programados manualmente no ROOT; valor líquido contratual total dividido em parcelas, sem alteração do contrato. Não inclui criação automática ao contratar, notificações, portal, cancelamentos, renovação/upgrade automáticos, extrato ou transferências. Indicadores limitados aos 500 títulos listados. Não habilitar produção sem migração de configuração, revisão de regras comerciais e homologação. Testes locais cobrem motor de datas/valores e mapeamento de status; banco, build Next e API real não validados neste ambiente.
