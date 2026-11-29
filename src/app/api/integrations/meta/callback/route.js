@@ -27,8 +27,15 @@ function encrypt(value, key) {
   const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
   return { iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), ciphertext: ciphertext.toString("base64"), algorithm: "aes-256-gcm" };
 }
-export async function GET(request) {
-  const params = new URL(request.url).searchParams;
+export async function GET(request) { return complete(request, new URL(request.url).searchParams, false); }
+export async function POST(request) {
+  if (process.env.META_OAUTH_CONTROLLED_TEST_ENABLED !== "true") return reply("Autorização desabilitada.", 403);
+  if (request.headers.get("origin") !== new URL(request.url).origin) return reply("Origem inválida.", 403);
+  let body; try { body = await request.json(); } catch { return reply("Solicitação inválida.", 400); }
+  if (typeof body?.state !== "string" || typeof body?.code !== "string") return reply("Solicitação inválida.", 400);
+  return complete(request, new URLSearchParams({ state: body.state, code: body.code }), true);
+}
+async function complete(request, params, sdk) {
   const state = params.get("state");
   if (!validState(state, process.env.META_OAUTH_STATE_SECRET)) return reply("Solicitação inválida ou expirada.", 400);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -49,11 +56,24 @@ export async function GET(request) {
   if (missing.length) {
     return reply(`Configuração OAuth incompleta ou inválida: ${missing.join(", ")}. Verifique o ambiente Production na Vercel.`, 503);
   }
+  let userFilter = "";
+  if (sdk) {
+    const bearer = request.cookies.get("nexus_access_token")?.value;
+    const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!bearer || !anon) return reply("Sessão inválida.", 401);
+    try {
+      const auth = await fetch(`${url}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${bearer}` }, cache: "no-store" });
+      if (!auth.ok) return reply("Sessão inválida.", 401);
+      const user = await auth.json();
+      if (!user.id) return reply("Sessão inválida.", 401);
+      userFilter = `&initiated_by=eq.${encodeURIComponent(user.id)}`;
+    } catch { return reply("Falha ao validar sessão.", 503); }
+  }
   const digest = createHash("sha256").update(state).digest("hex");
   const headers = { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=representation" };
   try {
     // Conditional PATCH claims this one-time state before any exchange.
-    const update = await fetch(`${url}/rest/v1/nexus_meta_oauth_sessions?state_digest=eq.${digest}&status=eq.pending&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id,organization_id,initiated_by`, {
+    const update = await fetch(`${url}/rest/v1/nexus_meta_oauth_sessions?state_digest=eq.${digest}${userFilter}&status=eq.pending&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&select=id,organization_id,initiated_by`, {
       method: "PATCH", headers, body: JSON.stringify({ status: params.has("error") ? "cancelled" : "consumed", consumed_at: new Date().toISOString() }), cache: "no-store"
     });
     if (!update.ok) return reply("Falha ao validar sessão de autorização.", 503);
@@ -65,7 +85,7 @@ export async function GET(request) {
     const tokenUrl = new URL("https://graph.facebook.com/v26.0/oauth/access_token");
     tokenUrl.searchParams.set("client_id", appId);
     tokenUrl.searchParams.set("client_secret", appSecret);
-    tokenUrl.searchParams.set("redirect_uri", redirectUri);
+    if (!sdk) tokenUrl.searchParams.set("redirect_uri", redirectUri);
     tokenUrl.searchParams.set("code", code);
     const exchange = await fetch(tokenUrl, { method: "GET", cache: "no-store", signal: AbortSignal.timeout(12000) });
     if (!exchange.ok) {
