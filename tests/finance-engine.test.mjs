@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {schedule,dateShift,paymentStatus} from '../src/lib/finance/engine.mjs';
+test('fim de mês e centavos',()=>{const r=schedule({first:'2027-01-31',count:3,lead:10,total:1000});assert.deepEqual(r.map(x=>x.due_date),['2027-01-31','2027-02-28','2027-03-31']);assert.equal(r.reduce((s,x)=>s+x.amount_cents,0),1000);assert.equal(r[1].issue_date,'2027-02-18');});
+test('datas inválidas e confirmação distinta de liquidação',()=>{assert.throws(()=>dateShift('2027-02-30'));assert.equal(paymentStatus('CONFIRMED'),'confirmed');assert.equal(paymentStatus('RECEIVED'),'paid');assert.equal(paymentStatus('RECEIVED_IN_CASH'),'review');});
