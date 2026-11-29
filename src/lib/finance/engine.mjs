@@ -7,3 +7,18 @@ export function schedule({first, count, step=1, lead, total}) {
  return Array.from({length:count},(_,i)=>{const due_date=dateShift(first,i*step);return {due_date,issue_date:dateShift(due_date,0,-lead),amount_cents:Math.floor(total/count)+(i<total%count?1:0)};});
 }
 export function paymentStatus(s){return ({PENDING:'open',OVERDUE:'overdue',CONFIRMED:'confirmed',RECEIVED:'paid',RECEIVED_IN_CASH:'review',REFUNDED:'refunded',REFUND_REQUESTED:'review',REFUND_IN_PROGRESS:'review',CHARGEBACK_REQUESTED:'review',CHARGEBACK_DISPUTE:'review',AWAITING_CHARGEBACK_REVERSAL:'review',DUNNING_REQUESTED:'review',DUNNING_RECEIVED:'review'})[s]||'review';}
+
+// Contract total is distributed in cents; the first due day is on or after start.
+export function contractPlan(c,lead=10){
+ const step=c.billing_cycle==='annual'?12:1;
+ const count=Number(c.duration_months)/step;
+ const total=Math.round(Number(c.net_value??c.value)*100);
+ const day=Number(c.payment_due_day);
+ if(!Number.isInteger(day)||day<1||day>28)throw Error('Dia de vencimento não definido');
+ dateShift(c.start_date);dateShift(c.end_date);
+ let first=c.start_date.slice(0,8)+String(day).padStart(2,'0');
+ if(first<c.start_date)first=dateShift(first,1);
+ const rows=schedule({first,count,step,lead,total});
+ if(rows.at(-1).due_date>c.end_date)throw Error('Vencimentos fora da vigência');
+ return {first,count,total,step,rows,description:'Contrato '+c.number};
+}
