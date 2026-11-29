@@ -5,6 +5,10 @@ export const dynamic = "force-dynamic";
 const json = (message, status) => Response.json({ message }, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(request) {
+  let body;
+  try { body = await request.json(); } catch { return json("Solicitação inválida.", 400); }
+  const mode = body?.mode ?? "standard";
+  if (!["standard", "coexistence"].includes(mode)) return json("Modalidade inválida.", 400);
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -57,6 +61,9 @@ export async function POST(request) {
     authorization.searchParams.set("config_id", configId);
     authorization.searchParams.set("response_type", "code");
     authorization.searchParams.set("override_default_response_type", "true");
+    if (mode === "coexistence") {
+      authorization.searchParams.set("extras", JSON.stringify({ setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" }));
+    }
     const enabled = process.env.META_OAUTH_CONTROLLED_TEST_ENABLED === "true";
     return Response.json({
       // Return the one-time URL only when explicitly enabled by server configuration.
