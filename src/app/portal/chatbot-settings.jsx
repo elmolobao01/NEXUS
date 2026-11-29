@@ -47,7 +47,8 @@ export default function ChatbotSettings({ canEdit, institutional = false }) {
     if (!session || !window.FB) return;
     setSdkSession(null); setConnecting(true);
     try {
-      window.FB.login(async response => {
+      window.FB.login(function (response) {
+        void (async () => {
         try {
           const code = response?.authResponse?.code;
           if (!code) throw Error("Autorização cancelada ou não concluída.");
@@ -56,6 +57,7 @@ export default function ChatbotSettings({ canEdit, institutional = false }) {
           if (!r.ok) throw Error(message);
           await loadWhatsapp(); setWhatsappStatus(message);
         } catch (e) { setWhatsappStatus(e.message); } finally { setConnecting(false); }
+        })();
       }, { config_id: session.configId, response_type: "code", override_default_response_type: true, extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" } });
     } catch (e) { setWhatsappStatus(e.message); setConnecting(false); }
   }
