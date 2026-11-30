@@ -5,7 +5,7 @@ const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const MANAGEMENT_TOKEN = process.env.SUPABASE_MANAGEMENT_TOKEN;
 
 function reply(message, status, extra = {}) { return NextResponse.json({ message, ...extra }, { status }); }
-function tokenFrom(request) { return request.cookies.get("nexus_access_token")?.value || ""; }
+function tokenFrom(request) { return request.cookies.get("nexus_admin_access_token")?.value || ""; }
 function sbHeaders(token, extra = {}) { return { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...extra }; }
 
 async function rest(token, path, options = {}) {
