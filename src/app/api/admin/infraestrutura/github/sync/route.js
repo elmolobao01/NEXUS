@@ -4,7 +4,7 @@ const SUPABASE_URL=process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_KEY=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const GITHUB_TOKEN=process.env.GITHUB_API_TOKEN || process.env.GITHUB_TOKEN;
 function headers(token,extra={}){return{apikey:SUPABASE_KEY,Authorization:`Bearer ${token}`,"Content-Type":"application/json",...extra};}
-function getToken(request){return request.cookies.get("nexus_access_token")?.value||"";}
+function getToken(request){return request.cookies.get("nexus_admin_access_token")?.value||"";}
 async function requireRoot(request){const token=getToken(request);if(!token||!SUPABASE_URL||!SUPABASE_KEY)return null;const r=await fetch(`${SUPABASE_URL}/rest/v1/nexus_user_profiles?select=user_id,profile,active&limit=1`,{headers:headers(token),cache:"no-store"});if(!r.ok)return null;const p=(await r.json())?.[0];return p?.active&&["NEXUS_ROOT","NEXUS_ADMIN"].includes(p.profile)?{token,userId:p.user_id}:null;}
 async function sb(token,path,options={}){const r=await fetch(`${SUPABASE_URL}/rest/v1/${path}`,{...options,headers:headers(token,options.headers||{}),cache:"no-store"});let data=null;try{data=await r.json();}catch{}return{ok:r.ok,status:r.status,data};}
 async function github(path){const h={Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2026-03-10","User-Agent":"PLENIUM-ROOT-Infrastructure"};if(GITHUB_TOKEN)h.Authorization=`Bearer ${GITHUB_TOKEN}`;const r=await fetch(`https://api.github.com${path}`,{headers:h,cache:"no-store"});let data=null;try{data=await r.json();}catch{}if(!r.ok)throw new Error(data?.message||`GitHub HTTP ${r.status}`);return{data,headers:r.headers};}
