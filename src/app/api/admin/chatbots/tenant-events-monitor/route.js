@@ -7,7 +7,7 @@ export async function GET(request) {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const pub = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const token = request.cookies.get("nexus_access_token")?.value;
+  const token = request.cookies.get("nexus_admin_access_token")?.value;
   if (!base || !pub || !service) return respond({ error: "Service unavailable" }, 503);
   if (!token) return respond({ error: "Unauthorized" }, 401);
 
