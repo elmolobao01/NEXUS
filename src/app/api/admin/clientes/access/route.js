@@ -5,7 +5,7 @@ const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-function token(request) { return request.cookies.get("nexus_access_token")?.value || ""; }
+function token(request) { return request.cookies.get("nexus_admin_access_token")?.value || ""; }
 function h(t, extra = {}) { return { apikey: KEY, Authorization: `Bearer ${t}`, "Content-Type": "application/json", ...extra }; }
 function json(message, status, extra={}) { return NextResponse.json({ message, ...extra }, { status }); }
 
