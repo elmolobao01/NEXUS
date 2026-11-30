@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
-function token(request) { return request.cookies.get("nexus_access_token")?.value || ""; }
+function token(request) { return request.cookies.get("nexus_portal_access_token")?.value || ""; }
 function h(accessToken, extra = {}) { return { apikey: KEY, Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json", ...extra }; }
 function json(message, status, extra = {}) { return NextResponse.json({ message, ...extra }, { status }); }
 
