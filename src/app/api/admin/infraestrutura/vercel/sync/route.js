@@ -6,7 +6,7 @@ const VERCEL_TOKEN = process.env.VERCEL_API_TOKEN || process.env.VERCEL_TOKEN;
 const VERCEL_TEAM_ID = process.env.VERCEL_TEAM_ID || "";
 
 function headers(token, extra = {}) { return { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...extra }; }
-function getToken(request) { return request.cookies.get("nexus_access_token")?.value || ""; }
+function getToken(request) { return request.cookies.get("nexus_admin_access_token")?.value || ""; }
 async function requireRoot(request) {
   const token = getToken(request); if (!token || !SUPABASE_URL || !SUPABASE_KEY) return null;
   const r = await fetch(`${SUPABASE_URL}/rest/v1/nexus_user_profiles?select=user_id,profile,active&limit=1`, { headers: headers(token), cache: "no-store" });
