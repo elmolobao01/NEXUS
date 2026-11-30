@@ -1,4 +1,5 @@
 import "../admin/globals.css";
+import SingleTab from "./single-tab";
 import { requireAuthenticatedUser } from "./auth-guard";
 
 export default async function PortalLayout({ children }) {
@@ -9,5 +10,5 @@ export default async function PortalLayout({ children }) {
     "OPERATOR",
     "VIEWER",
   ]);
-  return children;
+  return <SingleTab>{children}</SingleTab>;
 }
