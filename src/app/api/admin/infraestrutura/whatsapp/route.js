@@ -6,7 +6,7 @@ const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
 const respond=(data,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"no-store"}});
 export async function GET(request){
  try {
-  const token=request.cookies.get("nexus_access_token")?.value;
+  const token=request.cookies.get("nexus_admin_access_token")?.value;
   if(!url||!pub||!service||!token) return respond({error:"Unauthorized"},401);
   const userRes=await fetch(`${url}/auth/v1/user`,{headers:{apikey:pub,Authorization:`Bearer ${token}`},cache:"no-store"});
   if(!userRes.ok) return respond({error:"Unauthorized"},401);
