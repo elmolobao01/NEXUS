@@ -13,7 +13,7 @@ export async function POST(request) {
   const pub = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !pub || !service) return response({ error: "Configuration unavailable" }, 503);
-  const session = request.cookies.get("nexus_access_token")?.value;
+  const session = request.cookies.get("nexus_admin_access_token")?.value;
   if (!session) return response({ error: "Unauthorized" }, 401);
   try {
     const identity = await fetch(`${base}/auth/v1/user`, { headers: { apikey: pub, Authorization: `Bearer ${session}` }, cache: "no-store" });
