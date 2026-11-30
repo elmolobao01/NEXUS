@@ -1,3 +1,4 @@
+import { validLease } from "@/lib/auth/portal-lease";
 import { master, OPERATION } from "@/lib/auth/master-context";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,6 +11,7 @@ export async function GET(request) {
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !anon || !service) return reply({ message: "Integração não configurada." }, 503);
   const token = request.cookies.get(request.headers.get("X-Plenium-Context") === "operation" ? "nexus_admin_access_token" : "nexus_portal_access_token")?.value;
+  if (token && token === request.cookies.get("nexus_portal_access_token")?.value && !await validLease(token).catch(()=>false)) return Response.json({message:"Sessão encerrada."},{status:401});
   if (!token) return reply({ message: "Faça login no Portal." }, 401);
   const userHeaders = { apikey: anon, Authorization: `Bearer ${token}` };
   const adminHeaders = { apikey: service, Authorization: `Bearer ${service}` };
