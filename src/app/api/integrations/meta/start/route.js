@@ -1,3 +1,4 @@
+import { validLease } from "@/lib/auth/portal-lease";
 import { randomBytes, createHmac, createHash } from "node:crypto";
 
 export const runtime = "nodejs";
@@ -17,6 +18,7 @@ export async function POST(request) {
   const configId = process.env.META_EMBEDDED_SIGNUP_CONFIG_ID;
   if (![url, anon, service, secret, appId, configId].every(Boolean)) return json("Integração Meta ainda não configurada.", 503);
   const bearer = request.cookies.get(request.headers.get("X-Nexus-Scope") === "admin" ? "nexus_admin_access_token" : "nexus_portal_access_token")?.value;
+  if (bearer && bearer === request.cookies.get("nexus_portal_access_token")?.value && !await validLease(bearer).catch(()=>false)) return Response.json({message:"Sessão encerrada."},{status:401});
   if (!bearer) return json("Faça login na PLENIUM.", 401);
   const userHeaders = { apikey: anon, Authorization: `Bearer ${bearer}` };
   try {
