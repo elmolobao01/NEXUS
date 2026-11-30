@@ -13,7 +13,7 @@ export async function POST(request) {
     const institutional = request.headers.get("X-Plenium-Context") === "operation";
     const ctx = institutional ? await master(request.cookies) : null;
     if (institutional && (!ctx || ctx.organizationId !== OPERATION || !sameOrigin(request))) return NextResponse.json({message:"Acesso negado."},{status:403});
-    const token = request.cookies.get("nexus_access_token")?.value;
+    const token = request.cookies.get(request.headers.get("X-Plenium-Context") === "operation" ? "nexus_admin_access_token" : "nexus_portal_access_token")?.value;
     if (!URL || !KEY || !token) return NextResponse.json({ message: "Não autorizado." }, { status: 401 });
     let headers = { apikey: KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
     const auth = await fetch(`${URL}/auth/v1/user`, { headers, cache: "no-store" });
