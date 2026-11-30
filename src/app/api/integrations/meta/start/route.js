@@ -16,7 +16,7 @@ export async function POST(request) {
   const appId = process.env.META_APP_ID;
   const configId = process.env.META_EMBEDDED_SIGNUP_CONFIG_ID;
   if (![url, anon, service, secret, appId, configId].every(Boolean)) return json("Integração Meta ainda não configurada.", 503);
-  const bearer = request.cookies.get("nexus_access_token")?.value;
+  const bearer = request.cookies.get(request.headers.get("X-Nexus-Scope") === "admin" ? "nexus_admin_access_token" : "nexus_portal_access_token")?.value;
   if (!bearer) return json("Faça login na PLENIUM.", 401);
   const userHeaders = { apikey: anon, Authorization: `Bearer ${bearer}` };
   try {
