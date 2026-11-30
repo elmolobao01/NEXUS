@@ -106,6 +106,7 @@ export default function AdminDashboard() {
 
           <div className="root2-user-area">
             <MasterContextSelector />
+            <a className="root2-alert-button" href="/admin/sessoes">Sessões</a>
             <button type="button" className="root2-alert-button" onClick={async()=>{const r=await fetch("/api/auth/logout?scope=admin",{method:"POST"});if(r.ok) window.location.href="/login";}}>Sair</button>
             <button type="button" className="root2-alert-button" onClick={()=>setSecao("Solicitações comerciais")} title="Solicitações comerciais"><span>{commercialCount??"—"}</span> Comercial</button>
             <button
