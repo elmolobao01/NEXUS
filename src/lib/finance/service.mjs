@@ -21,7 +21,7 @@ export async function run({limit=20,deadline=Date.now()+20000}={}){const rows=aw
 
 // Rotate through unresolved and recently settled titles, without creating charges.
 export async function reconcileBatch({limit=10,deadline=Date.now()+15000}={}){
- const rows=await db(`${titles}?environment=eq.${env}&status=in.(open,overdue,confirmed,review,issuing,paid)&provider_id=not.is.null&order=last_reconciled_at.asc.nullsfirst,id.asc&limit=${Math.min(50,Math.max(1,limit))}`);
+ const rows=await db(`${titles}?environment=eq.${env}&status=in.(open,overdue,confirmed,review,issuing,paid)&order=last_reconciled_at.asc.nullsfirst,id.asc&limit=${Math.min(50,Math.max(1,limit))}`);
  let checked=0,failed=0;
  for(const t of rows){if(Date.now()+1500>=deadline)break;try{await reconcile(t);checked++;}catch{failed++;await db('nexus_finance_events','POST',{title_id:t.id,event:'reconcile_failed'});}finally{await db(`${titles}?id=eq.${t.id}&environment=eq.${env}`,'PATCH',{last_reconciled_at:new Date().toISOString()});}}
  return {checked,failed};
@@ -30,4 +30,18 @@ export async function cancelScheduled(t,actor){
  if(t.status!=='scheduled'||t.provider_id)throw Error('Somente título ainda não emitido');
  const rows=await db(`rpc/nexus_finance_cancel_scheduled_env`,'POST',{p_id:t.id,p_actor:actor,p_environment:env});
  if(rows!==true)throw Error('Título alterado simultaneamente');
+}
+
+// Mutations are claimed once; uncertain outcomes require reconciliation, never automatic retry.
+export async function providerOperation(t,actor,action){
+ if(t.environment!==env||!t.provider_id||!['cancel','refund'].includes(action))throw Error('Operação inválida');
+ const path='/payments/'+encodeURIComponent(t.provider_id);
+ const p=await asaas(path);
+ if(p.externalReference!==t.id||p.id!==t.provider_id||Math.round(Number(p.value)*100)!==t.amount_cents)throw Error('Divergência');
+ if(action==='cancel'&&(!['open','overdue'].includes(t.status)||!['PENDING','OVERDUE'].includes(p.status)))throw Error('Cancelamento não permitido');
+ if(action==='refund'&&(t.status!=='paid'||p.status!=='RECEIVED'||t.billing_type!=='PIX'))throw Error('Estorno disponível somente para Pix recebido');
+ const claimed=await db('rpc/nexus_finance_claim_operation','POST',{p_id:t.id,p_actor:actor,p_environment:env,p_action:action,p_updated:t.updated_at});
+ if(!claimed)throw Error('Operação já solicitada ou título alterado');
+ try{await asaas(path+(action==='refund'?'/refund':''),action==='refund'?'POST':'DELETE',action==='refund'?{}:undefined);await db('nexus_finance_events','POST',{title_id:t.id,event:'provider_'+action+'_accepted',actor});}catch{await db('nexus_finance_events','POST',{title_id:t.id,event:'provider_'+action+'_uncertain',actor});throw Error('Resultado incerto; concilie antes de qualquer ação');}
+ const [current]=await db(`${titles}?id=eq.${t.id}&environment=eq.${env}`);await reconcile(current);
 }
