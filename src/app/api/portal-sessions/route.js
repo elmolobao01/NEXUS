@@ -1,1 +1,5 @@
-
+import {cookies} from "next/headers";
+import {master,sameOrigin} from "@/lib/auth/master-context";
+import {leaseRpc} from "@/lib/auth/portal-lease";
+export async function GET(){const ctx=await master(await cookies());if(!ctx)return Response.json({message:"Acesso negado."},{status:403});const r=await fetch(`${ctx.base}/rest/v1/nexus_portal_sessions?select=user_id,started_at,expires_at&expires_at=gt.${encodeURIComponent(new Date().toISOString())}&order=started_at.desc`,{headers:ctx.headers,cache:"no-store"});if(!r.ok)return Response.json({message:"Consulta indisponível."},{status:503});return Response.json(await r.json());}
+export async function POST(request){if(!sameOrigin(request))return Response.json({message:"Origem inválida."},{status:403});const ctx=await master(await cookies());if(!ctx)return Response.json({message:"Acesso negado."},{status:403});const {user_id}=await request.json();if(!/^[0-9a-f-]{36}$/i.test(user_id||""))return Response.json({message:"Usuário inválido."},{status:400});try{return Response.json({ok:await leaseRpc("revoke",{p_user:user_id})});}catch{return Response.json({message:"Operação indisponível."},{status:503});}}
