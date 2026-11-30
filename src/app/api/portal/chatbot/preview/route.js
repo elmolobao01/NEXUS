@@ -1,3 +1,4 @@
+import { validLease } from "@/lib/auth/portal-lease";
 import { geminiCommercialSandbox } from "@/lib/chatbot/gemini-commercial.js";
 import { geminiPreview } from "@/lib/chatbot/gemini-preview";
 import { institutionalCatalogReply } from "@/lib/chatbot/institutional-catalog";
@@ -14,6 +15,7 @@ export async function POST(request) {
     const ctx = institutional ? await master(request.cookies) : null;
     if (institutional && (!ctx || ctx.organizationId !== OPERATION || !sameOrigin(request))) return NextResponse.json({message:"Acesso negado."},{status:403});
     const token = request.cookies.get(request.headers.get("X-Plenium-Context") === "operation" ? "nexus_admin_access_token" : "nexus_portal_access_token")?.value;
+  if (token && token === request.cookies.get("nexus_portal_access_token")?.value && !await validLease(token).catch(()=>false)) return Response.json({message:"Sessão encerrada."},{status:401});
     if (!URL || !KEY || !token) return NextResponse.json({ message: "Não autorizado." }, { status: 401 });
     let headers = { apikey: KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
     const auth = await fetch(`${URL}/auth/v1/user`, { headers, cache: "no-store" });
