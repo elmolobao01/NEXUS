@@ -8,7 +8,7 @@ const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 function headers(token, extra = {}) { return { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...extra }; }
-function getToken(request) { return request.cookies.get("nexus_access_token")?.value || ""; }
+function getToken(request) { return request.cookies.get("nexus_admin_access_token")?.value || ""; }
 async function requireRoot(request) {
   const token = getToken(request);
   if (!token || !SUPABASE_URL || !SUPABASE_KEY) return null;
