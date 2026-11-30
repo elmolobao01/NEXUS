@@ -8,7 +8,7 @@ function json(message, status, extra = {}) {
 }
 
 function getToken(request) {
-  return request.cookies.get("nexus_access_token")?.value || "";
+  return request.cookies.get("nexus_admin_access_token")?.value || "";
 }
 
 function headers(token, extra = {}) {
