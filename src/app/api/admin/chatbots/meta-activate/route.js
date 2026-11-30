@@ -16,7 +16,7 @@ export async function POST(request) {
   if (!base || !pub || !service || !/^[a-f\d]{64}$/i.test(key || "") || !process.env.META_APP_ID || !process.env.META_APP_SECRET) return respond({ error: "Configuration unavailable" }, 503);
   if (request.headers.get("origin") !== new URL(request.url).origin) return respond({ error: "Origin mismatch" }, 403);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return respond({ error: "JSON required" }, 415);
-  const session = request.cookies.get("nexus_access_token")?.value;
+  const session = request.cookies.get("nexus_admin_access_token")?.value;
   if (!session) return respond({ error: "Unauthorized" }, 401);
   const admin = { apikey: service, Authorization: `Bearer ${service}` };
   try {
