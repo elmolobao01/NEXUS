@@ -9,7 +9,7 @@ export async function GET(request) {
   const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!base || !anon || !service) return reply({ message: "Integração não configurada." }, 503);
-  const token = request.cookies.get("nexus_access_token")?.value;
+  const token = request.cookies.get(request.headers.get("X-Plenium-Context") === "operation" ? "nexus_admin_access_token" : "nexus_portal_access_token")?.value;
   if (!token) return reply({ message: "Faça login no Portal." }, 401);
   const userHeaders = { apikey: anon, Authorization: `Bearer ${token}` };
   const adminHeaders = { apikey: service, Authorization: `Bearer ${service}` };
