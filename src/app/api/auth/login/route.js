@@ -1,3 +1,4 @@
+import { digest, leaseRpc } from "@/lib/auth/portal-lease";
 import { NextResponse } from "next/server";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -98,6 +99,7 @@ export async function POST(request) {
     });
 
     const scope = ["NEXUS_ROOT", "NEXUS_ADMIN"].includes(profile.profile) ? "admin" : "portal";
+    if (scope === "portal" && !await leaseRpc("claim", {p_user:authData.user.id,p_hash:await digest(authData.access_token)})) return NextResponse.json({message:"Sua conta já possui uma sessão ativa. Encerre o acesso anterior para continuar."},{status:409});
     response.cookies.set(`nexus_${scope}_access_token`, authData.access_token, cookieOptions(maxAge));
     response.cookies.set(`nexus_${scope}_refresh_token`, authData.refresh_token || "", cookieOptions(60 * 60 * 24 * 30));
     response.cookies.set(`nexus_${scope}_profile`, profile.profile, cookieOptions(maxAge));
