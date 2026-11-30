@@ -52,7 +52,7 @@ export default function ChatbotsSection() {
         method: "POST",
         credentials: "same-origin",
         cache: "no-store",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Nexus-Scope": "admin" },
         body: "{}",
       });
       const result = await response.json();
@@ -76,7 +76,7 @@ export default function ChatbotsSection() {
     try {
       const response = await fetch("/api/integrations/meta/start", {
         method: "POST", credentials: "same-origin", cache: "no-store",
-        headers: { "Content-Type": "application/json" }, body: "{}",
+        headers: { "Content-Type": "application/json", "X-Nexus-Scope": "admin" }, body: "{}",
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result?.message || "Falha ao iniciar autorização.");

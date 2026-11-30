@@ -6,7 +6,7 @@ const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT
 
 export async function requireAuthenticatedUser(allowedProfiles) {
   const store = await cookies();
-  const token = store.get("nexus_access_token")?.value;
+  const token = store.get("nexus_admin_access_token")?.value;
 
   if (!token || !URL || !KEY) redirect("/login");
 
