@@ -11,7 +11,7 @@ export async function GET(request) {
   const pub = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const encryptedKey = process.env.META_CREDENTIAL_ENCRYPTION_KEY;
-  const sessionToken = request.cookies.get("nexus_access_token")?.value;
+  const sessionToken = request.cookies.get("nexus_admin_access_token")?.value;
   if (!base || !pub || !service || !/^[a-fA-F0-9]{64}$/.test(encryptedKey || "")) return respond({ error: "Configuration unavailable" }, 503);
   if (!sessionToken) return respond({ error: "Unauthorized" }, 401);
   const serviceHeaders = { apikey: service, Authorization: `Bearer ${service}` };
