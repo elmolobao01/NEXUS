@@ -23,3 +23,5 @@ export function isValidDocument(value, type) {
   const base=doc.slice(0,12), first=digit(base);
   return doc.slice(12)===`${first}${digit(base+first)}`;
 }
+
+export function isRequiredDocument(value,type) { return ['CPF','CNPJ'].includes(type) && !!String(value ?? '').trim() && isValidDocument(value,type); }
