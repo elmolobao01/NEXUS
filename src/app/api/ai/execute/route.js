@@ -30,7 +30,7 @@ async function sb(path,{apiKey=SERVICE,authToken=SERVICE,method="GET",body,prefe
   return data;
 }
 async function context(request){
-  const token=bearer(request) || request.cookies.get("nexus_access_token")?.value || null;
+  const token=bearer(request) || request.cookies.get("nexus_admin_access_token")?.value || null;
   if(!token || !URL || !PUBLIC_KEY) return null;
 
   // Alinha o AI Router ao mesmo fluxo de autenticação já validado no Console ROOT:
