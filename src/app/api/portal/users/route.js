@@ -5,7 +5,7 @@ const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 function getToken(request) {
-  return request.cookies.get("nexus_access_token")?.value || "";
+  return request.cookies.get("nexus_portal_access_token")?.value || "";
 }
 
 function headers(token, extra = {}) {
