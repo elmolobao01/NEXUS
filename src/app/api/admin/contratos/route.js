@@ -6,7 +6,7 @@ const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 function json(message, status, extra = {}) { return NextResponse.json({ message, ...extra }, { status }); }
-function getToken(request) { return request.cookies.get("nexus_access_token")?.value || request.cookies.get("sb-access-token")?.value || ""; }
+function getToken(request) { return request.cookies.get("nexus_admin_access_token")?.value || ""; }
 function supabaseHeaders(token, extra = {}) { return { apikey: SUPABASE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...extra }; }
 async function getRootContext(token) {
   if (!SUPABASE_URL || !SUPABASE_KEY || !token) return null;
