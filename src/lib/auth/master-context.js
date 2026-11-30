@@ -14,7 +14,7 @@ export async function master(store) {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const pub = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const token = store.get('nexus_access_token')?.value;
+  const token = store.get('nexus_admin_access_token')?.value;
   if (!base || !pub || !service || !token) return null;
   const auth = await fetch(`${base}/auth/v1/user`, {headers:{apikey:pub,Authorization:`Bearer ${token}`},cache:'no-store'});
   if (!auth.ok) return null;
