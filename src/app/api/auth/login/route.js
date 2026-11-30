@@ -97,11 +97,13 @@ export async function POST(request) {
       profile: profile.profile,
     });
 
-    response.cookies.set("nexus_access_token", authData.access_token, cookieOptions(maxAge));
-    response.cookies.set("nexus_refresh_token", authData.refresh_token || "", cookieOptions(60 * 60 * 24 * 30));
-    response.cookies.set("nexus_profile", profile.profile, cookieOptions(maxAge));
-    response.cookies.set("nexus_organization", profile.organization_id || "", cookieOptions(maxAge));
+    const scope = ["NEXUS_ROOT", "NEXUS_ADMIN"].includes(profile.profile) ? "admin" : "portal";
+    response.cookies.set(`nexus_${scope}_access_token`, authData.access_token, cookieOptions(maxAge));
+    response.cookies.set(`nexus_${scope}_refresh_token`, authData.refresh_token || "", cookieOptions(60 * 60 * 24 * 30));
+    response.cookies.set(`nexus_${scope}_profile`, profile.profile, cookieOptions(maxAge));
+    response.cookies.set(`nexus_${scope}_organization`, profile.organization_id || "", cookieOptions(maxAge));
 
+    for (const legacy of ["nexus_access_token", "nexus_refresh_token", "nexus_profile", "nexus_organization"]) response.cookies.set(legacy, "", cookieOptions(0));
     return response;
   } catch {
     return NextResponse.json(
