@@ -1,7 +1,7 @@
-import {run} from '@/lib/finance/service.mjs';
+import {run,reconcileBatch} from '@/lib/finance/service.mjs';
 import {simulateNotices} from '@/lib/finance/notifications.mjs';
 export const runtime='nodejs';export const dynamic='force-dynamic';export const maxDuration=60;
 export async function GET(req){
  if(!process.env.CRON_SECRET||req.headers.get('authorization')!==`Bearer ${process.env.CRON_SECRET}`)return Response.json({error:'Unauthorized'},{status:401});
- try{const simulated=await simulateNotices({deadline:Date.now()+8000});const processed=await run({deadline:Date.now()+12000});return Response.json({processed,simulated,environment:'sandbox',emailsSent:0});}catch{return Response.json({error:'Finance job failed'},{status:503});}
+ try{const reconciliation=await reconcileBatch({deadline:Date.now()+12000});const simulated=await simulateNotices({deadline:Date.now()+8000});const processed=await run({deadline:Date.now()+12000});return Response.json({processed,simulated,reconciliation,environment:'sandbox',emailsSent:0});}catch{return Response.json({error:'Finance job failed'},{status:503});}
 }
