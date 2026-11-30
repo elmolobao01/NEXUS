@@ -19,7 +19,14 @@ export async function GET(request){
   if(profiles.length!==1||p.profile!=='CLIENT_ADMIN'||!uuid(p.organization_id)||[PLATFORM,OPERATION].includes(p.organization_id))return reply({message:'Acesso não autorizado.'},403);
   const org=await db(`nexus_organizations?select=id&id=eq.${p.organization_id}&status=eq.active&limit=1`);
   if(org.length!==1)return reply({message:'Organização indisponível.'},403);
-  // Sandbox never exposed to customer accounts. Production remains disabled until explicitly enabled in a future release.
-  return reply({rows:[],available:false});
+  // Read-only release gate; never expose sandbox or internal scheduled titles.
+  if(process.env.FINANCE_PORTAL_ENABLED!=='true')return reply({rows:[],available:false});
+  const rows=[];
+  for(let offset=0;;offset+=200){
+   const page=await db(`nexus_finance_titles?select=id,description,due_date,amount_cents,status,paid_at,billing_type,invoice_url,client:nexus_clients!inner(organization_id)&client.organization_id=eq.${p.organization_id}&environment=eq.production&status=in.(open,overdue,confirmed,paid,refunded,cancelled)&provider_id=not.is.null&order=due_date.desc,id.desc&limit=200&offset=${offset}`);
+   rows.push(...page.map(({client,...t})=>t));
+   if(page.length<200)break;
+  }
+  return reply({rows,available:true});
  }catch{return reply({message:'Não foi possível consultar o financeiro.'},503);}
 }
