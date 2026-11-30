@@ -8,7 +8,7 @@ const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 function json(message, status, extra = {}) { return NextResponse.json({ message, ...extra }, { status }); }
-function tokenOf(request) { return request.cookies.get("nexus_access_token")?.value || ""; }
+function tokenOf(request) { return request.cookies.get("nexus_admin_access_token")?.value || ""; }
 function headers(key, auth = key) { return { apikey: key, Authorization: `Bearer ${auth}`, "Content-Type": "application/json" }; }
 function safeText(value){ return value == null ? "" : (typeof value === "string" ? value : JSON.stringify(value)); }
 
