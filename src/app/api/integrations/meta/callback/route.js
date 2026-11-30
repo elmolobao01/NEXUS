@@ -58,7 +58,7 @@ async function complete(request, params, sdk) {
   }
   let userFilter = "";
   if (sdk) {
-    const bearer = request.cookies.get("nexus_access_token")?.value;
+    const bearer = request.cookies.get("nexus_portal_access_token")?.value;
     const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!bearer || !anon) return reply("Sessão inválida.", 401);
     try {
