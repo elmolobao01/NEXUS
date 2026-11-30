@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import "./clients-responsaveis.css";
-import { normalizeDocument, isValidDocument } from "../../core/clientes/documentos.mjs";
+import { normalizeDocument, isValidDocument, isRequiredDocument } from "../../core/clientes/documentos.mjs";
 
 const SEGMENTOS = [
   "Governamental",
@@ -203,7 +203,7 @@ export default function ClientsSection() {
     setForm({
       legalName: client.legal_name || "",
       tradeName: client.trade_name || "",
-      documentType: client.document_type || "CNPJ",
+      documentType: ["CPF","CNPJ"].includes(client.document_type) ? client.document_type : "",
       documentNumber: normalizeDocument(client.document_number, client.document_type),
       email: client.email || "",
       phone: onlyDigits(client.phone || ""),
@@ -329,7 +329,7 @@ export default function ClientsSection() {
     event.preventDefault();
     setMessage("");
 
-    if (!isValidDocument(form.documentNumber, form.documentType)) {
+    if (!isRequiredDocument(form.documentNumber, form.documentType)) {
       setMessage(`Informe um ${form.documentType} válido.`);
       setMessageType("error");
       return;
@@ -549,7 +549,7 @@ export default function ClientsSection() {
                   </td>
                   <td>{client.segment}</td>
                   <td>
-                    <strong>{client.document_type || "—"}</strong>
+                    <strong>{client.document_type || "—"}</strong>{!isRequiredDocument(client.document_number,client.document_type)&&<small className="nexus-field-error">Regularização documental necessária</small>}
                     <small>
                       {client.document_number
                         ? formatDocument(client.document_number, client.document_type)
@@ -641,7 +641,7 @@ export default function ClientsSection() {
                 <label>
                   <span>Tipo de documento</span>
                   <select
-                    value={form.documentType}
+                    required value={form.documentType}
                     onChange={(event) =>
                       setForm({
                         ...form,
@@ -652,14 +652,14 @@ export default function ClientsSection() {
                   >
                     <option>CNPJ</option>
                     <option>CPF</option>
-                    <option>Outro</option>
+                    <option value="" disabled>Selecione CPF ou CNPJ</option>
                   </select>
                 </label>
 
                 <label>
                   <span>Documento</span>
                   <input
-                    inputMode={form.documentType === "CNPJ" ? "text" : "numeric"}
+                    required inputMode={form.documentType === "CNPJ" ? "text" : "numeric"}
                     value={formatDocument(form.documentNumber, form.documentType)}
                     onChange={(event) =>
                       setForm({
