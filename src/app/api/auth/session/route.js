@@ -9,7 +9,9 @@ const unauthorized = () => NextResponse.json({ authenticated: false }, { status:
 
 export async function GET(request) {
   try {
-    const token = request.cookies.get("nexus_access_token")?.value;
+    const scope = request.nextUrl.searchParams.get("scope");
+    if (!["admin", "portal"].includes(scope)) return unauthorized();
+    const token = request.cookies.get(`nexus_${scope}_access_token`)?.value;
     if (!token || !URL || !KEY) return unauthorized();
 
     const headers = { apikey: KEY, Authorization: `Bearer ${token}` };
@@ -27,6 +29,8 @@ export async function GET(request) {
     const profile = (await profiles.json())?.[0];
     if (!profile?.profile || !profile?.organization_id) return unauthorized();
 
+    const admin = ["NEXUS_ROOT", "NEXUS_ADMIN"].includes(profile.profile);
+    if (admin !== (scope === "admin")) return unauthorized();
     return NextResponse.json({
       authenticated: true,
       user: { id: user.id, email: user.email },
