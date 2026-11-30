@@ -14,7 +14,7 @@ function response(payload, status = 200) {
 function getToken(request) {
   const header = request.headers.get("authorization") || "";
   if (header.toLowerCase().startsWith("bearer ")) return header.slice(7).trim();
-  return request.cookies.get("nexus_access_token")?.value || "";
+  return request.cookies.get("nexus_admin_access_token")?.value || "";
 }
 
 async function requireRoot(request) {
