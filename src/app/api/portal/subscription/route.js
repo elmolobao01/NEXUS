@@ -1,3 +1,5 @@
+import { validLease } from "@/lib/auth/portal-lease";
+import { commercialScope } from "@/lib/operational/scope.mjs";
 export const dynamic = "force-dynamic";
 const reply = (data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 export async function GET(request) {
@@ -6,7 +8,7 @@ export async function GET(request) {
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
   const token=request.cookies.get("nexus_portal_access_token")?.value;
   if(!base||!key||!service) return reply({message:"Configuração indisponível."},503);
-  if(!token) return reply({message:"Sessão inválida."},401);
+  if(!token || !await validLease(token).catch(()=>false)) return reply({message:"Sessão inválida."},401);
   try {
     const auth=await fetch(`${base}/auth/v1/user`,{headers:{apikey:key,Authorization:`Bearer ${token}`},cache:"no-store"});
     if(!auth.ok) return reply({message:"Sessão inválida."},401);
@@ -27,6 +29,6 @@ export async function GET(request) {
     const produtos=[...products.values()];
     const monthly=(field)=>contracts.reduce((sum,c)=>sum+(c.billing_exempt?0:Number(c[field]||0)/Number(c.duration_months||1)),0);
     const ends=contracts.map(c=>c.end_date).filter(Boolean).sort();
-    return reply({plano:produtos.map(p=>p.nome).join(' + ')||'Sem contratação vigente',modalidade:contracts.length&&contracts.every(c=>c.billing_exempt)?'Isento de cobrança':'Contratação vigente',valorMensal:monthly('net_value'),economiaMensal:contracts.every(c=>c.billing_exempt)?null:monthly('gross_value')-monthly('net_value'),renovacaoEm:ends[0]||null,status:contracts.length?'ativa':'sem contrato vigente',produtos,modulos:[],facilities:produtos.filter(p=>['CHATBOT_BASIC','CHATBOT_AI'].includes(p.code)),limites:{}});
+    return reply({plano:produtos.map(p=>p.nome).join(' + ')||'Sem contratação vigente',modalidade:contracts.length&&contracts.every(c=>c.billing_exempt)?'Isento de cobrança':'Contratação vigente',valorMensal:monthly('net_value'),economiaMensal:contracts.every(c=>c.billing_exempt)?null:monthly('gross_value')-monthly('net_value'),renovacaoEm:ends[0]||null,status:contracts.length?'ativa':'sem contrato vigente',produtos,modulos:commercialScope(produtos),facilities:produtos.filter(p=>['CHATBOT_BASIC','CHATBOT_AI'].includes(p.code)),limites:{}});
   } catch {return reply({message:"Não foi possível consultar a contratação."},503);}
 }
