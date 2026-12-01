@@ -78,7 +78,7 @@ export async function POST(request) {
       p_start_date: String(body.startDate),
       p_billing_cycle: body.billingCycle === "annual" ? "annual" : "monthly",
       p_duration_months: durationMonths,
-      p_status: String(body.status || "draft"),
+      p_status: body.status === "active" ? "active" : "implementation",
       p_product_ids: orderedProductIds,
       p_referral_name: String(body.referralName || "").trim() || null,
       p_referral_discount_pct: Number(body.referralDiscountPct || 0),
@@ -105,7 +105,7 @@ export async function PATCH(request) {
     if (!SERVICE_ROLE_KEY) return json("Configuração do servidor incompleta.", 503);
     const body = await request.json();
     const action = String(body.action || "");
-    if (!["suspend", "reactivate", "cancel", "renew", "end"].includes(action)) return json("Operação inválida.", 400);
+    if (!["activate", "suspend", "reactivate", "cancel", "renew", "end"].includes(action)) return json("Operação inválida.", 400);
     if (!/^[0-9a-f-]{36}$/i.test(String(body.contractId || ""))) return json("Contrato inválido.", 400);
     const reason = String(body.reason || "").trim();
     if (reason.length < 10 || reason.length > 2000) return json("Informe uma justificativa com 10 a 2000 caracteres.", 400);
