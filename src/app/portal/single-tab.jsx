@@ -19,5 +19,5 @@ export default function SingleTab({children}) {
  },[]);
  if(state==="active")return children;
  const messages={loading:"Verificando sessão…",blocked:"O Portal já está aberto em outra aba ou janela deste navegador.",expired:"Sua sessão foi encerrada ou expirou.",unsupported:"Seu navegador não suporta o controle de sessão. Utilize um navegador atualizado.",unavailable:"Controle de sessão temporariamente indisponível."};
- return <main style={{padding:40}}><h2>PLENIUM — Controle de acesso</h2><p>{messages[state]}</p>{state==="expired"?<a href="/login">Entrar novamente</a>:state!=="loading"?<button onClick={()=>location.reload()}>Tentar novamente</button>:null}</main>;
+ return <main style={{minHeight:"100vh",display:"grid",placeItems:"center",background:"#edf2f7",padding:24,fontFamily:"Arial,sans-serif"}}><section style={{background:"white",border:"1px solid #dbe4ef",borderRadius:20,padding:32,maxWidth:480,width:"100%",color:"#132c48"}}><h2>PLENIUM — Controle de acesso</h2><p>{messages[state]}</p>{state==="expired"?<a style={{display:"inline-block",padding:"12px 20px",background:"#1459d9",color:"white",borderRadius:10,textDecoration:"none"}} href="/login">Entrar novamente</a>:state!=="loading"?<button onClick={()=>location.reload()}>Tentar novamente</button>:null}</section></main>;
 }
