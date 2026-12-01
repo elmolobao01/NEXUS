@@ -10,8 +10,9 @@ export function paymentStatus(s){return ({PENDING:'open',OVERDUE:'overdue',CONFI
 
 // Contract total is distributed in cents; the first due day is on or after start.
 export function contractPlan(c,lead=10){
- const step=c.billing_cycle==='annual'?12:1;
- const count=Number(c.duration_months)/step;
+ if(!['annual','monthly'].includes(c.billing_cycle))throw Error('Periodicidade inválida');
+ const step=1;
+ const count=c.billing_cycle==='annual'?Number(c.duration_months):1;
  const total=Math.round(Number(c.net_value??c.value)*100);
  const day=Number(c.payment_due_day);
  if(!Number.isInteger(day)||day<1||day>28)throw Error('Dia de vencimento não definido');
