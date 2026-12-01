@@ -38,7 +38,7 @@ export async function GET(request) {
     if (!(await getRootContext(token))) return json("Acesso não autorizado.", 403);
     if (!SERVICE_ROLE_KEY) return json("Configuração do servidor incompleta.", 503);
     const params = new URLSearchParams();
-    params.set("select", "id,client_id,number,start_date,end_date,payment_due_day,billing_cycle,duration_months,contract_type,billing_exempt,indefinite_term,value,gross_value,discount_pct,discount_value,net_value,status,notes,created_at,nexus_clients(legal_name,trade_name),nexus_contract_items(nexus_products(name))");
+    params.set("select", "id,client_id,number,start_date,end_date,payment_due_day,billing_cycle,duration_months,contract_type,billing_exempt,indefinite_term,value,gross_value,discount_pct,discount_value,net_value,status,notes,created_at,nexus_clients(legal_name,trade_name),nexus_contract_items(catalog_snapshot,nexus_products(name))");
     params.set("order", "created_at.desc");
     const response = await fetch(`${SUPABASE_URL}/rest/v1/nexus_contracts?${params.toString()}`, { headers: supabaseHeaders(SERVICE_ROLE_KEY), cache: "no-store" });
     const data = await response.json();
@@ -46,7 +46,7 @@ export async function GET(request) {
     const contracts = (Array.isArray(data) ? data : []).map((item) => ({
       ...item,
       client_name: item.nexus_clients?.trade_name || item.nexus_clients?.legal_name || "",
-      product_names: (item.nexus_contract_items || []).map((contractItem) => contractItem.nexus_products?.name).filter(Boolean),
+      product_names: (item.nexus_contract_items || []).map((contractItem) => (contractItem.catalog_snapshot?.name || contractItem.nexus_products?.name)).filter(Boolean),
     }));
     return NextResponse.json({ ok: true, contracts });
   } catch { return json("Falha inesperada ao carregar contratos.", 500); }
