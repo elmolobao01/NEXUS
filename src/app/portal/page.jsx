@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import UsersManagement from "./users-management";
 import OrganizationSettings from "./organization-settings";
-import ChatbotSettings from "./chatbot-settings";
+import { ChatDock, themes, usePreferences } from "./operational-workspace";
+import "./operational.css";
 import Financeiro from "./financeiro";
 import OperationalProducts from "./operational-products";
 
@@ -39,11 +40,22 @@ export default function PortalPage() {
   const [organization, setOrganization] = useState({ nomeFantasia: "Carregando organização" });
   const [units, setUnits] = useState([]);
   const [activeModule, setActiveModule] = useState("Visão geral");
-  const canManageSubscription = ["NEXUS_ROOT", "NEXUS_ADMIN", "CLIENT_ADMIN"].includes(profile);
-  const modules = canManageSubscription
-    ? ["Central do Cliente", ...(profile === "CLIENT_ADMIN" ? ["Meu Financeiro"] : []), ...operationalModules]
-    : operationalModules;
-
+  const [identity,setIdentity]=useState(null),[licenses,setLicenses]=useState(null),[licenseError,setLicenseError]=useState(false),[chatPlan,setChatPlan]=useState(null),[chatOpen,setChatOpen]=useState(false),[family,setFamily]=useState(null),[full,setFull]=useState(false),[alert,setAlert]=useState('');
+  const [preferences,update]=usePreferences(identity);
+  const canManageSubscription = profile === "CLIENT_ADMIN";
+  const canEdit = ["CLIENT_ADMIN","MANAGER"].includes(profile);
+  const products=licenses||[];
+  const sectors=products.filter(p=>p.family!=="GESTAO");
+  const management=products.find(p=>p.family==="GESTAO");
+  const environments=sectors.length?sectors:management?[management]:[];
+  const current=environments.find(p=>p.family===family)||environments[0];
+  const modules=["Visão geral","Meus Produtos",...(current?["Operação","Indicadores","Relatórios"]:[]),...(canEdit?["Usuários","Configurações"]:[]),...(canManageSubscription?["Central do Cliente","Meu Financeiro"]:[])];
+  const selected=modules.includes(activeModule)?activeModule:"Visão geral";
+  const licensedChat=["CHATBOT_BASIC","CHATBOT_AI"].includes(chatPlan);
+  useEffect(()=>{const change=()=>setFull(Boolean(document.fullscreenElement));document.addEventListener('fullscreenchange',change);return()=>document.removeEventListener('fullscreenchange',change);},[]);
+  async function toggleFull(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{setAlert('Tela cheia indisponível neste navegador.');}}
+  useEffect(()=>{if(!identity)return;let alive=true;async function refresh(){try{const r=await fetch('/api/portal/products',{cache:'no-store'});const d=await r.json();if(!r.ok||!Array.isArray(d.products))throw Error();if(alive){setLicenses(d.products);setLicenseError(false);}}catch{if(alive){setLicenses(null);setLicenseError(true);}}try{const r=await fetch('/api/portal/chatbot',{cache:'no-store'});const d=await r.json();if(alive)setChatPlan(r.ok?d.plan:null);}catch{if(alive)setChatPlan(null);}}refresh();const timer=setInterval(refresh,60000);return()=>{alive=false;clearInterval(timer);};},[identity]);
+  useEffect(()=>{if(!licensedChat||!preferences.alerts)return;let alive=true,last=null;async function poll(){try{const r=await fetch('/api/portal/chatbot/alerts',{cache:'no-store'});if(!r.ok)return;const d=await r.json();if(!alive)return;if(last!==null&&d.latest&&d.latest>last)setAlert('Nova mensagem recebida no WhatsApp.');last=d.latest||last||'';}catch{}}poll();const timer=setInterval(poll,30000);return()=>{alive=false;clearInterval(timer);};},[licensedChat,preferences.alerts,identity]);
   useEffect(() => {
     let active = true;
     fetch("/api/auth/session?scope=portal", { cache: "no-store" })
@@ -51,6 +63,7 @@ export default function PortalPage() {
       .then((session) => {
         if (!active || !session?.authenticated) return;
         setProfile(session.profile);
+        setIdentity(`plenium:workspace:${session.organizationId}:${session.user.id}`);
         fetch("/api/portal/subscription", {cache:"no-store"}).then(r=>r.ok?r.json():null).then(data=>{if(active) setCentral(data);}).catch(()=>{});
         if (session.organizationId) {
           fetch("/api/portal/context", { cache: "no-store" })
@@ -71,8 +84,14 @@ export default function PortalPage() {
   }, []);
 
   async function logout() { const r=await fetch("/api/auth/logout?scope=portal", { method: "POST" }); if(r.ok) window.location.href = "/login"; else alert("Não foi possível encerrar a sessão. Tente novamente."); }
-  return <main className="client-shell theme-educacao"><aside className="client-sidebar"><div className="client-brand"><div className="client-brand-mark"><img src="/branding/plenium-symbol.png" alt="PLENIUM" /></div><div><strong>PLENIUM</strong><span>Ecossistema de Soluções</span></div></div><div className="client-identity"><small>Organização</small><strong>{organization.nomeFantasia}</strong><span>{units[0]?.nome || "Unidade Matriz"}</span></div><nav className="client-navigation" aria-label="Áreas disponíveis">{modules.map((item) => <button key={item} type="button" className={activeModule === item ? "client-nav active" : "client-nav"} onClick={() => setActiveModule(item)}><span />{item}</button>)}</nav><div className="client-user"><span className="user-avatar user-avatar-brand"><img src="/branding/plenium-symbol.png" alt="" /></span><div><strong>Administrador</strong><small>Organização PLENIUM</small></div></div></aside>
-  <section className="client-workspace"><header className="client-topbar"><div><span className="eyebrow">{activeModule === "Meus Produtos" ? <OperationalProducts /> : activeModule === "Central do Cliente" ? "RELACIONAMENTO COMERCIAL PLENIUM" : "AMBIENTE OPERACIONAL DO CLIENTE"}</span><h1>{activeModule}</h1><p>{organization.nomeFantasia} · PLENIUM sob medida</p></div><div className="client-top-actions"><button type="button" className="ghost-button" onClick={logout}>Sair</button></div></header>
-  {activeModule === "Central do Cliente" ? <CentralCliente central={central} /> : activeModule === "Meu Financeiro" && profile === "CLIENT_ADMIN" ? <Financeiro /> : activeModule === "Visão geral" ? <><section className="client-hero"><div><span className="hero-badge">AMBIENTE OPERACIONAL</span><h2>Bem-vindo ao PLENIUM</h2><p>Seu ambiente reúne estrutura, módulos e recursos autorizados para a realidade da sua organização.</p></div><div className="client-hero-mark"><img src="/branding/plenium-symbol.png" alt="" /></div></section><section className="client-metrics">{[["Unidades", String(units.length), "Unidades cadastradas"], ["Produtos", String(central?.produtos?.length ?? "—"), "Contratação vigente"]].map(([label,value,detail]) => <article key={label}><span>{label}</span><strong>{value}</strong><small>{detail}</small></article>)}</section><section className="client-content-grid"><article className="client-panel"><div className="panel-heading"><div><span className="eyebrow">OPERAÇÃO</span><h3>Ambiente preparado</h3></div><span className="tag">ONLINE</span></div><div className="activity-list">{["Operação","Indicadores","Usuários","Relatórios"].map((item,index) => <div key={item}><span className="activity-index">0{index+1}</span><div><strong>{item}</strong><small>Estrutura disponível para a organização.</small></div><span className="activity-status">Ativo</span></div>)}</div></article><article className="client-panel"><div className="panel-heading"><div><span className="eyebrow">GESTÃO</span><h3>Atalhos administrativos</h3></div></div><ul className="licensed-list"><li><span>✓</span>Usuários e permissões</li><li><span>✓</span>Unidades e responsáveis</li><li><span>✓</span>Identidade e logomarca</li><li><span>✓</span>Configuração sob medida</li></ul></article></section></> : activeModule === "Usuários" ? <UsersManagement organizationId={organization.id} canInvite={["NEXUS_ROOT","NEXUS_ADMIN","CLIENT_ADMIN"].includes(profile)} /> : activeModule === "Meu Chatbot" ? <ChatbotSettings canEdit={["MANAGER", "CLIENT_ADMIN"].includes(profile)} /> : activeModule === "Configurações" ? <OrganizationSettings organization={organization} organizationId={organization.id} /> : <section className="client-panel client-module-placeholder"><span className="eyebrow">ÁREA OPERACIONAL</span><h2>{activeModule}</h2><p>Esta área permanece separada da Central do Cliente e receberá as funcionalidades específicas da organização e do segmento.</p></section>}
+  if(!profile)return <main className="client-panel">Verificando ambiente autenticado…</main>;
+  return <main className="client-shell plenium-operational" style={{'--accent':themes[current?.family]||'#2563eb','--accent-strong':themes[current?.family]||'#1d4ed8','--soft':'#f1f5f9','--surface':'#ffffff'}}>
+  <header className="plenium-header"><div className="client-brand"><img src={organization.logoUrl||"/branding/plenium-symbol.png"} alt="PLENIUM"/><div><strong>{organization.nomeFantasia}</strong><span>{units[0]?.nome||"Unidade Matriz"} · {profile}</span></div></div><div className="plenium-actions"><button className="ghost-button" onClick={toggleFull}>{full?'Sair da tela cheia':'Tela cheia'}</button><button className="ghost-button" onClick={logout}>Sair</button></div></header>
+  <nav className="plenium-tabs" aria-label="Ambientes contratados">{environments.map(p=><button key={p.family} aria-pressed={current?.family===p.family} onClick={()=>{setFamily(p.family);setActiveModule('Operação');}}>PLENIUM {p.name} · {p.plan}</button>)}{!environments.length&&<span>{licenseError?'Licenciamento indisponível':licenses?'Nenhum ambiente operacional contratado':'Verificando licenças…'}</span>}</nav>
+  <nav className="plenium-tabs plenium-subtabs" aria-label="Áreas disponíveis">{modules.map(item=><button key={item} aria-pressed={selected===item} onClick={()=>setActiveModule(item)}>{item}</button>)}{licensedChat&&<button onClick={()=>setChatOpen(true)}>Meu Chatbot</button>}</nav>
+  <section className="client-workspace"><header className="client-topbar"><div><span className="eyebrow">AMBIENTE PLENIUM</span><h1>{selected}</h1><p>{current?`PLENIUM ${current.name} · ${current.plan}`:organization.nomeFantasia}</p></div></header>
+  {alert&&<div role="status" className="client-panel">{alert} <button className="ghost-button" onClick={()=>setAlert('')}>Dispensar</button></div>}
+  {selected==='Central do Cliente'&&canManageSubscription?<CentralCliente central={central}/>:selected==='Meu Financeiro'&&canManageSubscription?<Financeiro/>:selected==='Meus Produtos'?<OperationalProducts/>:selected==='Usuários'&&canEdit?<UsersManagement organizationId={organization.id} canInvite={canManageSubscription}/>:selected==='Configurações'&&canEdit?<OrganizationSettings organization={organization} organizationId={organization.id}/>:selected==='Visão geral'?<section className="client-panel"><h2>Bem-vindo ao PLENIUM</h2><p>Unidades cadastradas: {units.length} · Produtos operacionais: {licenses?products.length:'—'}</p></section>:current?<section className="client-panel"><h2>{current.name} — {selected}</h2><p>Plano {current.plan}. Ambiente licenciado; funcionalidades específicas ainda em desenvolvimento.</p>{management&&current.family!=='GESTAO'&&<section className="client-panel"><h3>Gestão integrado · {management.plan}</h3><p>Licença de Gestão vigente. Funcionalidades de gestão ainda em desenvolvimento.</p></section>}</section>:null}
+  {licensedChat&&<><label className="plenium-alert-pref"><input type="checkbox" checked={!!preferences.alerts} onChange={e=>update({alerts:e.target.checked})}/> Alertas de novas mensagens</label><ChatDock canEdit={canEdit} preferences={preferences} update={update} open={chatOpen} setOpen={setChatOpen}/></>}
   </section></main>;
 }
