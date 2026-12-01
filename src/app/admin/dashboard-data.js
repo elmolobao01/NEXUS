@@ -145,6 +145,7 @@ export const navegacaoRoot = [
   "Hospedagem",
   "Implantações",
   "Suporte",
+  "Sessões",
   "Auditoria",
   "Configurações",
 ];

@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import CommercialHandoffsSection from "./commercial-handoffs-section";
 import ClientsSection from "./clients-section";
+import SessionsSection from "./sessions-section";
 import FinanceiroSection from "./financeiro-section";
 import ContractsSection from "./contracts-section";
 import ProductsSection from "./products-section";
@@ -27,8 +28,8 @@ import {
   ultimosClientes,
 } from "./dashboard-data";
 
-export default function AdminDashboard() {
-  const [secao, setSecao] = useState("Visão executiva");
+export default function AdminDashboard({initialSection="Visão executiva"}={}) {
+  const [secao, setSecao] = useState(initialSection);
   const [menuAberto, setMenuAberto] = useState(false);
   const [novoClienteRequest, setNovoClienteRequest] = useState(0);
 
@@ -106,7 +107,7 @@ export default function AdminDashboard() {
 
           <div className="root2-user-area">
             <MasterContextSelector />
-            <a className="root2-alert-button" href="/admin/sessoes">Sessões</a>
+            <button className="root2-alert-button" onClick={()=>setSecao("Sessões")}>Sessões</button>
             <button type="button" className="root2-alert-button" onClick={async()=>{const r=await fetch("/api/auth/logout?scope=admin",{method:"POST"});if(r.ok) window.location.href="/login";}}>Sair</button>
             <button type="button" className="root2-alert-button" onClick={()=>setSecao("Solicitações comerciais")} title="Solicitações comerciais"><span>{commercialCount??"—"}</span> Comercial</button>
             <button
@@ -180,6 +181,8 @@ export default function AdminDashboard() {
             <CommercialHandoffsSection onCountChange={setCommercialCount} />
           ) : secao === "Clientes" ? (
             <ClientsSection openRequest={novoClienteRequest} />
+          ) : secao === "Sessões" ? (
+            <SessionsSection />
           ) : secao === "Financeiro" ? (
             <FinanceiroSection />
           ) : secao === "Contratos" ? (
