@@ -21,9 +21,9 @@ export async function GET(request) {
     if(organizations.length!==1) return reply({message:"Organização indisponível."},403);
     const clients=await rows(`nexus_clients?select=id&organization_id=eq.${org}&status=eq.active&limit=501`);
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    const contracts=clients.length?await rows(`nexus_contracts?select=id,start_date,end_date,duration_months,billing_exempt,net_value,gross_value,nexus_contract_items(nexus_products(id,name,code,active))&client_id=in.(${clients.map(c=>encodeURIComponent(c.id)).join(',')})&status=eq.active&start_date=lte.${today}&or=(end_date.is.null,end_date.gte.${today})&limit=501`):[];
+    const contracts=clients.length?await rows(`nexus_contracts?select=id,start_date,end_date,duration_months,billing_exempt,net_value,gross_value,nexus_contract_items(catalog_snapshot,nexus_products(id,name,code,active))&client_id=in.(${clients.map(c=>encodeURIComponent(c.id)).join(',')})&status=eq.active&start_date=lte.${today}&or=(end_date.is.null,end_date.gte.${today})&limit=501`):[];
     const products=new Map();
-    for(const c of contracts) for(const i of c.nexus_contract_items||[]) {const p=i.nexus_products;if(p?.active) products.set(p.id,{id:p.id,nome:p.name,code:p.code});}
+    for(const c of contracts) for(const i of c.nexus_contract_items||[]) {const p=i.nexus_products;if(p?.id) products.set(p.id,{id:p.id,nome:i.catalog_snapshot?.name||p.name,code:p.code});}
     const produtos=[...products.values()];
     const monthly=(field)=>contracts.reduce((sum,c)=>sum+(c.billing_exempt?0:Number(c[field]||0)/Number(c.duration_months||1)),0);
     const ends=contracts.map(c=>c.end_date).filter(Boolean).sort();
