@@ -1,5 +1,5 @@
 import { validLease } from "@/lib/auth/portal-lease";
-import { operationalLicenses } from "@/lib/operational/licenses.mjs";
+import { commercialScope } from "@/lib/operational/scope.mjs";
 export const dynamic = "force-dynamic";
 const reply = (data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
 export async function GET(request) {
@@ -25,6 +25,6 @@ export async function GET(request) {
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     const contracts=clients.length?await rows(`nexus_contracts?select=id,nexus_contract_items(nexus_products(id,code))&client_id=in.(${clients.map(c=>encodeURIComponent(c.id)).join(',')})&status=eq.active&start_date=lte.${today}&or=(end_date.is.null,end_date.gte.${today})&limit=501`):[];
     const products=contracts.flatMap(c=>(c.nexus_contract_items||[]).map(i=>i.nexus_products).filter(Boolean));
-    return reply({products:operationalLicenses(products)});
+    return reply({products:commercialScope(products)});
   } catch {return reply({message:"Não foi possível consultar a contratação."},503);}
 }
