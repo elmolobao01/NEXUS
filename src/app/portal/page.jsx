@@ -9,7 +9,14 @@ import ChatbotSettings from "./chatbot-settings";
 import Financeiro from "./financeiro";
 import OperationalProducts from "./operational-products";
 
-const operationalModules = ["Visão geral", "Meus Produtos", "Operação", "Indicadores", "Usuários", "Relatórios", "Meu Chatbot", "Configurações"];
+const isIndicator = f => /indicador|ocupação|rentabilidade|revpar|ticket médio/i.test(f);
+const isReport = f => /relatório/i.test(f);
+const guideOptions = {
+  "Visão geral": ["Resumo operacional"], "Meus Produtos": ["Produtos contratados"],
+  "Usuários": ["Gerenciar usuários"], "Configurações": ["Organização e unidades", "Preferências e notificações"],
+  "Meu Chatbot": ["Configuração do Chatbot"], "Central do Cliente": ["Contratação e benefícios"],
+  "Meu Financeiro": ["Cobranças e histórico"]
+};
 
 const money = (value) => new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value || 0);
 
@@ -41,6 +48,7 @@ export default function PortalPage() {
   const [organization, setOrganization] = useState({ nomeFantasia: "Carregando organização" });
   const [units, setUnits] = useState([]);
   const [activeModule, setActiveModule] = useState("Visão geral");
+  const [activeOption,setActiveOption]=useState(null);
   const [identity,setIdentity]=useState(null),[licenses,setLicenses]=useState(null),[licenseError,setLicenseError]=useState(false),[chatPlan,setChatPlan]=useState(null),[chatOpen,setChatOpen]=useState(false),[family,setFamily]=useState(null),[full,setFull]=useState(false),[alert,setAlert]=useState('');
   const [preferences,update]=usePreferences(identity);
   const canManageSubscription = profile === "CLIENT_ADMIN";
@@ -50,10 +58,15 @@ export default function PortalPage() {
   const management=products.find(p=>p.family==="GESTAO");
   const environments=sectors.length?sectors:management?[management]:[];
   const current=environments.find(p=>p.family===family)||environments[0];
-  const modules=["Visão geral","Meus Produtos",...(current?["Operação","Indicadores","Relatórios"]:[]),...(canEdit?["Usuários"]:[]),"Configurações",...(canEdit&&["CHATBOT_BASIC","CHATBOT_AI"].includes(chatPlan)?["Meu Chatbot"]:[]),...(canManageSubscription?["Central do Cliente","Meu Financeiro"]:[])];
+  const modules=["Visão geral","Meus Produtos",...(current?["Operação","Indicadores","Relatórios"]:[]),...(management&&current?.family!=="GESTAO"?["Gestão"]:[]),...(canEdit?["Usuários"]:[]),"Configurações",...(canEdit&&["CHATBOT_BASIC","CHATBOT_AI"].includes(chatPlan)?["Meu Chatbot"]:[]),...(canManageSubscription?["Central do Cliente","Meu Financeiro"]:[])];
   const selected=modules.includes(activeModule)?activeModule:"Visão geral";
+  const featureProduct=selected==='Gestão'?management:current;
+  const options=guideOptions[selected]||[...new Set((featureProduct?.features||[]).filter(f=>selected==='Indicadores'?isIndicator(f):selected==='Relatórios'?isReport(f):selected==='Gestão'?true:!isReport(f)&&!isIndicator(f)))];
+  const option=options.includes(activeOption)?activeOption:options[0];
+  function chooseGuide(item){setActiveModule(item);setActiveOption(null);}
   const licensedChat=["CHATBOT_BASIC","CHATBOT_AI"].includes(chatPlan);
   useEffect(()=>{const change=()=>setFull(Boolean(document.fullscreenElement));document.addEventListener('fullscreenchange',change);return()=>document.removeEventListener('fullscreenchange',change);},[]);
+  useEffect(()=>{if(!profile)return;const header=document.querySelector('.plenium-fixed-navigation');const shell=header?.closest('.plenium-operational');if(!header||!shell)return;const measure=()=>shell.style.setProperty('--plenium-nav-height',`${header.offsetHeight}px`);measure();const observer=new ResizeObserver(measure);observer.observe(header);return()=>observer.disconnect();},[profile]);
   async function toggleFull(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{setAlert('Tela cheia indisponível neste navegador.');}}
   useEffect(()=>{if(!identity)return;let alive=true;async function refresh(){try{const r=await fetch('/api/portal/products',{cache:'no-store'});const d=await r.json();if(!r.ok||!Array.isArray(d.products))throw Error();if(alive){setLicenses(d.products);setLicenseError(false);}}catch{if(alive){setLicenses(null);setLicenseError(true);}}try{const r=await fetch('/api/portal/chatbot',{cache:'no-store'});const d=await r.json();if(alive)setChatPlan(r.ok?d.plan:null);}catch{if(alive)setChatPlan(null);}}refresh();const timer=setInterval(refresh,60000);return()=>{alive=false;clearInterval(timer);};},[identity]);
 
@@ -86,13 +99,16 @@ export default function PortalPage() {
 
   async function logout() { const r=await fetch("/api/auth/logout?scope=portal", { method: "POST" }); if(r.ok) window.location.href = "/login"; else alert("Não foi possível encerrar a sessão. Tente novamente."); }
   if(!profile)return <main className="client-panel">Verificando ambiente autenticado…</main>;
-  return <main className="client-shell plenium-operational" style={{'--accent':themes[current?.family]||'#2563eb','--accent-strong':themes[current?.family]||'#1d4ed8','--soft':'#f1f5f9','--surface':'#ffffff'}}>
-  <header className="plenium-header"><div className="client-brand"><img src={organization.logoUrl||"/branding/plenium-symbol.png"} alt="PLENIUM"/><div><strong>{organization.nomeFantasia}</strong><span>{units[0]?.nome||"Unidade Matriz"} · {profile}</span></div></div><div className="plenium-actions"><button className="ghost-button" onClick={toggleFull}>{full?'Sair da tela cheia':'Tela cheia'}</button><button className="ghost-button" onClick={logout}>Sair</button></div></header>
-  <nav className="plenium-tabs" aria-label="Ambientes contratados">{environments.map(p=><button key={p.family} aria-pressed={current?.family===p.family} onClick={()=>{setFamily(p.family);setActiveModule('Operação');}}>PLENIUM {p.name} · {p.plan}</button>)}{!environments.length&&<span>{licenseError?'Licenciamento indisponível':licenses?'Nenhum ambiente operacional contratado':'Verificando licenças…'}</span>}</nav>
-  <nav className="plenium-tabs plenium-subtabs" aria-label="Áreas disponíveis">{modules.map(item=><button key={item} aria-pressed={selected===item} onClick={()=>setActiveModule(item)}>{item}</button>)}</nav>
-  <section className="client-workspace"><header className="client-topbar"><div><span className="eyebrow">AMBIENTE PLENIUM</span><h1>{selected}</h1><p>{current?`PLENIUM ${current.name} · ${current.plan}`:organization.nomeFantasia}</p></div></header>
+  return <main className="client-shell plenium-operational" style={{'--accent':themes[current?.family]||'#475569','--accent-strong':themes[current?.family]||'#475569','--soft':'#f1f5f9','--surface':'#ffffff'}}>
+  <div className="plenium-fixed-navigation"><header className="plenium-header"><div className="client-brand"><img src={organization.logoUrl||"/branding/plenium-symbol.png"} alt="PLENIUM"/><div><strong>{organization.nomeFantasia}</strong><span>{units.find(u=>u.principal)?.nome||"Unidade não definida"} · {profile}</span></div></div><div className="plenium-actions"><button className="ghost-button" onClick={toggleFull}>{full?'Sair da tela cheia':'Tela cheia'}</button><button className="ghost-button" onClick={logout}>Sair</button></div></header>
+  <nav className="plenium-tabs" aria-label="Ambientes contratados">{environments.map(p=><button key={p.family} aria-pressed={current?.family===p.family} onClick={()=>{setFamily(p.family);chooseGuide('Operação');}}>PLENIUM {p.name} · {p.plan}</button>)}{!environments.length&&<span>{licenseError?'Licenciamento indisponível':licenses?'Nenhum ambiente operacional contratado':'Verificando licenças…'}</span>}</nav>
+  <nav className="plenium-tabs plenium-subtabs" aria-label="Áreas disponíveis">{modules.map(item=><button key={item} aria-pressed={selected===item} onClick={()=>chooseGuide(item)}>{item}</button>)}</nav>
+  </div><div className={`plenium-work-area${preferences.sidebarCollapsed?' is-collapsed':''}`}>
+  <aside className="plenium-sidebar"><button className="ghost-button plenium-sidebar-toggle" aria-expanded={!preferences.sidebarCollapsed} aria-label={preferences.sidebarCollapsed?'Expandir menu lateral':'Recolher menu lateral'} onClick={()=>update({sidebarCollapsed:!preferences.sidebarCollapsed})}>{preferences.sidebarCollapsed?'☰':'‹ Recolher menu'}</button>
+  {!preferences.sidebarCollapsed&&<nav aria-label={`Opções de ${selected}`}><h2>{selected}</h2>{options.map(item=><button key={item} aria-current={option===item?'page':undefined} onClick={()=>setActiveOption(item)}>{item}</button>)}{!options.length&&<p>Nenhuma opção prevista.</p>}</nav>}</aside>
+  <section className="client-workspace"><header className="client-topbar"><div><span className="eyebrow">AMBIENTE PLENIUM</span><h1>{option||selected}</h1><p>{current?`PLENIUM ${current.name} · ${current.plan}`:organization.nomeFantasia}</p></div></header>
   {alert&&<div role="status" className="client-panel">{alert} <button className="ghost-button" onClick={()=>setAlert('')}>Dispensar</button></div>}
-  {selected==='Central do Cliente'&&canManageSubscription?<CentralCliente central={central}/>:selected==='Meu Financeiro'&&canManageSubscription?<Financeiro/>:selected==='Meus Produtos'?<OperationalProducts/>:selected==='Usuários'&&canEdit?<UsersManagement organizationId={organization.id} canInvite={canManageSubscription}/>:selected==='Meu Chatbot'&&canEdit&&licensedChat?<ChatbotSettings canEdit={canEdit}/>:selected==='Configurações'?<>{canEdit&&<OrganizationSettings organization={organization} organizationId={organization.id}/>}<section className="client-panel"><h3>Preferências e notificações</h3>{licensedChat&&profile!=='VIEWER'&&<label><input type="checkbox" checked={!!preferences.alerts} onChange={e=>update({alerts:e.target.checked})}/> Alertas de novas mensagens</label>}</section></>:selected==='Visão geral'?<section className="client-panel"><h2>Bem-vindo ao PLENIUM</h2><p>Unidades cadastradas: {units.length} · Produtos operacionais: {licenses?products.length:'—'}</p></section>:current?<section className="client-panel"><h2>{current.name} — {selected}</h2><p>Plano {current.plan}. Recursos comerciais previstos (ainda não operacionais):</p><ul>{(current.features||[]).filter(f=>selected==='Indicadores'?/indicador|ocupação|rentabilidade|revpar|ticket médio/i.test(f):selected==='Relatórios'?/relatório/i.test(f):!/relatório|indicador/i.test(f)).map(f=><li key={f}>{f}</li>)}</ul>{management&&current.family!=='GESTAO'&&<section className="client-panel"><h3>Gestão integrado · {management.plan}</h3><p>Licença de Gestão vigente. Funcionalidades de gestão ainda em desenvolvimento.</p></section>}</section>:null}
-  {licensedChat&&profile!=='VIEWER'&&<ChatDock key={identity} accent={themes[current?.family]||'#2563eb'} preferences={preferences} update={update} open={chatOpen} setOpen={setChatOpen} onAlert={()=>setAlert('Nova mensagem recebida no WhatsApp.')}/> }
-  </section></main>;
+  {selected==='Central do Cliente'&&canManageSubscription?<CentralCliente central={central}/>:selected==='Meu Financeiro'&&canManageSubscription?<Financeiro/>:selected==='Meus Produtos'?<OperationalProducts/>:selected==='Usuários'&&canEdit?<UsersManagement organizationId={organization.id} canInvite={canManageSubscription}/>:selected==='Meu Chatbot'&&canEdit&&licensedChat?<ChatbotSettings canEdit={canEdit}/>:selected==='Configurações'?<>{option!=="Preferências e notificações"&&canEdit&&<OrganizationSettings organization={organization} organizationId={organization.id}/>}{(option==="Preferências e notificações"||!canEdit)&&<section className="client-panel"><h3>Preferências e notificações</h3>{licensedChat&&profile!=='VIEWER'&&<label><input type="checkbox" checked={!!preferences.alerts} onChange={e=>update({alerts:e.target.checked})}/> Alertas de novas mensagens</label>}</section>}</>:selected==='Visão geral'?<section className="client-panel"><h2>Bem-vindo ao PLENIUM</h2><p>Unidades cadastradas: {units.length} · Produtos operacionais: {licenses?products.length:'—'}</p></section>:featureProduct?<section className="client-panel"><h2>{option||selected}</h2><p>{featureProduct.name} · {featureProduct.plan}</p><p>{option?'Recurso previsto no catálogo comercial. Ainda não disponível para operação.':'Nenhum recurso previsto nesta guia.'}</p></section>:null}
+  {licensedChat&&profile!=='VIEWER'&&<ChatDock key={identity} accent={themes[current?.family]||'#475569'} preferences={preferences} update={update} open={chatOpen} setOpen={setChatOpen} onAlert={()=>setAlert('Nova mensagem recebida no WhatsApp.')}/> }
+  </section></div></main>;
 }
