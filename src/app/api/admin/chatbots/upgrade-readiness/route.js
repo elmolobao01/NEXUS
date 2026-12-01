@@ -65,7 +65,7 @@ export async function GET(request) {
     for (const item of items) {
       const p = productById.get(item.product_id);
       if (!p) return json({ error: "Product reference missing" }, 503);
-      if (p.active === true && ["CHATBOT_BASIC", "CHATBOT_AI"].includes(p.code)) {
+      if (["CHATBOT_BASIC", "CHATBOT_AI"].includes(p.code)) {
         const set = codesByContract.get(item.contract_id) || new Set();
         set.add(p.code);
         codesByContract.set(item.contract_id, set);
