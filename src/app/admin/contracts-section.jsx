@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import "./contracts.css";
 
 const STATUS = [
-  ["draft", "Rascunho"],
+  ["implementation", "Implantação"],
   ["active", "Ativo"],
   ["suspended", "Suspenso"],
   ["ended", "Encerrado"],
@@ -18,7 +18,7 @@ const INITIAL = {
   paymentDueDay: "",
   billingCycle: "monthly",
   durationMonths: 1,
-  status: "draft",
+  status: "implementation",
   productIds: [],
   referralName: "",
   referralDiscountPct: 0,
@@ -69,7 +69,7 @@ function termDiscount(months) {
 export default function ContractsSection() {
   const [contracts, setContracts] = useState([]);
   const [clientFilter, setClientFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("active");
   const [contractSearch, setContractSearch] = useState("");
   const [clients, setClients] = useState([]);
   const [products, setProducts] = useState([]);
@@ -86,6 +86,7 @@ export default function ContractsSection() {
   const [actionSaving, setActionSaving] = useState(false);
 
   function openAction(contract, action) {
+    setMessage("");
     setSelectedContract(contract);
     setOperation(action);
     setReason("");
@@ -206,7 +207,7 @@ export default function ContractsSection() {
     const query = contractSearch.trim().toLocaleLowerCase("pt-BR");
     return contracts.filter((contract) => {
       if (clientFilter !== "all" && contract.client_id !== clientFilter) return false;
-      if (statusFilter !== "all" && contract.status !== statusFilter) return false;
+      if (statusFilter !== "all" && (contract.status === "draft" ? "implementation" : contract.status) !== statusFilter) return false;
       if (!query) return true;
       return [contract.number, contract.client_name, ...(contract.product_names || [])]
         .some((value) => String(value || "").toLocaleLowerCase("pt-BR").includes(query));
@@ -270,7 +271,7 @@ export default function ContractsSection() {
           <h2>Contratos</h2>
           <p>Produtos, vigência, recorrência e benefícios comerciais calculados em uma única operação.</p>
         </div>
-        <button className="root2-button primary" onClick={() => setOpen(true)}>
+        <button className="root2-button primary" onClick={() => {setMessage("");setOpen(true);}}>
           + Novo contrato
         </button>
       </section>
@@ -286,17 +287,15 @@ export default function ContractsSection() {
 
       <section className="root2-panel root2-client-management">
         <header className="root2-panel-header"><div><span>CARTEIRA CONTRATUAL</span><h3>Contratos cadastrados</h3></div></header>
+        <div className="nexus-contract-actions" role="group" aria-label="Situação contratual">{[...STATUS].sort((a,b)=>Number(b[0]==="active")-Number(a[0]==="active")).map(([value,label])=><button type="button" key={value} aria-pressed={statusFilter===value} style={statusFilter===value?{background:"#174875",color:"white"}:{}} onClick={()=>setStatusFilter(value)}>{label} ({contracts.filter(c=>(c.status==="draft"?"implementation":c.status)===value).length})</button>)}</div>
         <div className="nexus-contract-filters" aria-label="Filtros da carteira contratual">
           <label><span>Cliente</span><select value={clientFilter} onChange={(event) => setClientFilter(event.target.value)}>
             <option value="all">Todos os clientes</option>
             {clients.map((client) => <option key={client.id} value={client.id}>{client.trade_name || client.legal_name}</option>)}
           </select></label>
-          <label><span>Situação</span><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
-            <option value="all">Todos os status</option>
-            {STATUS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select></label>
+          
           <label><span>Buscar contrato</span><input type="search" value={contractSearch} onChange={(event) => setContractSearch(event.target.value)} placeholder="Número, cliente ou produto" /></label>
-          <button type="button" onClick={() => { setClientFilter("all"); setStatusFilter("all"); setContractSearch(""); }}>Limpar filtros</button>
+          <button type="button" onClick={() => { setClientFilter("all"); setStatusFilter("active"); setContractSearch(""); }}>Limpar filtros</button>
         </div>
         <p className="nexus-contract-filter-count">Exibindo {filteredContracts.length} de {contracts.length} contratos. Indicadores acima representam a carteira completa.</p>
         <div className="nexus-contract-table-wrap">
@@ -313,13 +312,14 @@ export default function ContractsSection() {
                   <td>{money(item.gross_value || item.value)}</td>
                   <td>{Number(item.discount_pct || 0).toFixed(2)}%</td>
                   <td>{item.billing_exempt ? "Isento" : money(item.net_value || item.value)}</td>
-                  <td>{STATUS.find((status) => status[0] === item.status)?.[1] || item.status}</td>
+                  <td>{STATUS.find((status) => status[0] === item.status)?.[1] || (item.status === "draft" ? "Implantação (legado — ativar)" : item.status)}</td>
                   <td><div className="nexus-contract-actions">
                     <button type="button" onClick={() => openAction(item, "details")}>Detalhes</button>
+                    {["implementation","draft"].includes(item.status) && <button type="button" onClick={() => openAction(item, "activate")}>Ativar</button>}
                     {item.status === "active" && <button type="button" onClick={() => openAction(item, "suspend")}>Suspender</button>}
                     {item.status === "suspended" && <button type="button" onClick={() => openAction(item, "reactivate")}>Reativar</button>}
                     {!item.indefinite_term && ["active", "suspended"].includes(item.status) && <button type="button" onClick={() => openAction(item, "renew")}>Renovar</button>}
-                    {["active", "suspended", "draft"].includes(item.status) && <button type="button" onClick={() => openAction(item, "cancel")}>Cancelar</button>}
+                    {["active", "suspended", "draft", "implementation"].includes(item.status) && <button type="button" onClick={() => openAction(item, "cancel")}>Cancelar</button>}
                   </div></td>
                 </tr>
               ))}
@@ -338,7 +338,8 @@ export default function ContractsSection() {
               <p><strong>Vencimento financeiro:</strong> {selectedContract.billing_exempt ? "Isento" : selectedContract.payment_due_day ? `Dia ${selectedContract.payment_due_day}` : "Não definido"}</p>
               <p><strong>Renovação da franquia:</strong> Pela data de início da vigência, independente do vencimento financeiro.</p>
               <p><strong>Vigência:</strong> {formatDate(selectedContract.start_date)} a {selectedContract.indefinite_term ? "prazo indeterminado" : formatDate(selectedContract.end_date)}</p>
-              <p><strong>Status:</strong> {STATUS.find((status) => status[0] === selectedContract.status)?.[1] || selectedContract.status}</p>
+              <p><strong>Status:</strong> {STATUS.find((status) => status[0] === selectedContract.status)?.[1] || (selectedContract.status === "draft" ? "Implantação (legado — ativar)" : selectedContract.status)}</p>
+              <p><strong>Faturamento:</strong> {selectedContract.billing_exempt ? "Isento" : selectedContract.billing_cycle === "annual" ? `${selectedContract.duration_months} mensalidades de aproximadamente ${money(Number(selectedContract.net_value ?? selectedContract.value)/selectedContract.duration_months)}` : `Cobrança individual de ${money(selectedContract.net_value ?? selectedContract.value)}`}</p>
               <p><strong>Bruto:</strong> {money(selectedContract.gross_value)}</p>
               <p><strong>Desconto:</strong> {Number(selectedContract.discount_pct || 0).toFixed(2)}%</p>
               <p><strong>Líquido:</strong> {money(selectedContract.net_value)}</p>
@@ -346,7 +347,8 @@ export default function ContractsSection() {
               <p className="nexus-contract-hint">O histórico de alterações fica registrado no banco em nexus_contract_lifecycle_events.</p>
               <footer><button type="button" className="root2-button neutral" onClick={() => setSelectedContract(null)}>Fechar</button></footer>
             </div> : <form onSubmit={submitAction} className="nexus-contract-action-form">
-              <p><strong>{({ suspend: "Suspender", reactivate: "Reativar", cancel: "Cancelar", renew: "Renovar", end: "Encerrar" })[operation]}</strong> contrato de {selectedContract.client_name}.</p>
+              {message && <p role="alert" style={{color:"#a32222"}}>{message}</p>}
+              <p><strong>{({ activate: "Ativar", suspend: "Suspender", reactivate: "Reativar", cancel: "Cancelar", renew: "Renovar", end: "Encerrar" })[operation]}</strong> contrato de {selectedContract.client_name}.</p>
               {operation === "renew" && <>
                 <label>Início da nova vigência<input type="date" required value={renewStart} onChange={(e) => setRenewStart(e.target.value)} /></label>
                 <label>Prazo (meses)<input type="number" min="1" max="120" required value={renewMonths} onChange={(e) => setRenewMonths(Number(e.target.value))} /></label>
@@ -364,6 +366,7 @@ export default function ContractsSection() {
           <section className="root2-modal nexus-contract-modal">
             <header><div><span>NOVO CONTRATO</span><h3>Composição contratual</h3></div></header>
             <form onSubmit={save}>
+              {message && <p role="alert" style={{color:"#a32222"}}>{message}</p>}
               <div className="nexus-contract-form">
                 <label className="span-2"><span>Cliente *</span>
                   <select required value={form.clientId} onChange={(event) => setForm({ ...form, clientId: event.target.value })}>
@@ -373,7 +376,7 @@ export default function ContractsSection() {
                 </label>
 
                 <label><span>Número do contrato</span><input value="Gerado automaticamente ao salvar" readOnly aria-label="Número gerado automaticamente" /></label>
-                <label><span>Status</span><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}>{STATUS.map((status) => <option key={status[0]} value={status[0]}>{status[1]}</option>)}</select></label>
+                <label><span>Status</span><select value={form.status} onChange={(event) => setForm({ ...form, status: event.target.value })}>{STATUS.filter(([value]) => ["implementation","active"].includes(value)).map((status) => <option key={status[0]} value={status[0]}>{status[1]}</option>)}</select></label>
 
                 <div className="span-2 nexus-product-picker">
                   <div className="nexus-field-title">Produtos / módulos *</div>
@@ -394,7 +397,7 @@ export default function ContractsSection() {
                   </label>
                 )}
 
-                <label><span>Periodicidade *</span><select value={form.billingCycle} onChange={(event) => setCycle(event.target.value)}><option value="monthly">Mensal</option><option value="annual">Anual</option></select></label>
+                <label><span>Periodicidade *</span><select value={form.billingCycle} onChange={(event) => setCycle(event.target.value)}><option value="monthly">Mensal — cobrança individual</option><option value="annual">Anual — cobrança mensal recorrente</option></select></label>
                 {form.billingCycle === "monthly" ? (
                   <label><span>Quantidade de meses *</span><input required type="number" min="1" max="120" value={form.durationMonths} onChange={(event) => setForm({ ...form, durationMonths: Number(event.target.value) })} /></label>
                 ) : (
