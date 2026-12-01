@@ -339,6 +339,7 @@ export default function ContractsSection() {
               <p><strong>Renovação da franquia:</strong> Pela data de início da vigência, independente do vencimento financeiro.</p>
               <p><strong>Vigência:</strong> {formatDate(selectedContract.start_date)} a {selectedContract.indefinite_term ? "prazo indeterminado" : formatDate(selectedContract.end_date)}</p>
               <p><strong>Status:</strong> {STATUS.find((status) => status[0] === selectedContract.status)?.[1] || (selectedContract.status === "draft" ? "Implantação (legado — ativar)" : selectedContract.status)}</p>
+              <p><strong>Periodicidade:</strong> {selectedContract.billing_exempt ? "Isento" : selectedContract.billing_cycle === "annual" ? "Anual (recorrente mensal)" : "Mensal (individual)"}</p>
               <p><strong>Faturamento:</strong> {selectedContract.billing_exempt ? "Isento" : selectedContract.billing_cycle === "annual" ? `${selectedContract.duration_months} mensalidades de aproximadamente ${money(Number(selectedContract.net_value ?? selectedContract.value)/selectedContract.duration_months)}` : `Cobrança individual de ${money(selectedContract.net_value ?? selectedContract.value)}`}</p>
               <p><strong>Bruto:</strong> {money(selectedContract.gross_value)}</p>
               <p><strong>Desconto:</strong> {Number(selectedContract.discount_pct || 0).toFixed(2)}%</p>
@@ -349,6 +350,7 @@ export default function ContractsSection() {
             </div> : <form onSubmit={submitAction} className="nexus-contract-action-form">
               {message && <p role="alert" style={{color:"#a32222"}}>{message}</p>}
               <p><strong>{({ activate: "Ativar", suspend: "Suspender", reactivate: "Reativar", cancel: "Cancelar", renew: "Renovar", end: "Encerrar" })[operation]}</strong> contrato de {selectedContract.client_name}.</p>
+              {operation === "cancel" && <p className="nexus-contract-hint">As programações não emitidas serão canceladas. Títulos emitidos, pagos ou em revisão serão preservados para tratamento financeiro. Emissão em andamento impede o cancelamento até sua conclusão.</p>}
               {operation === "renew" && <>
                 <label>Início da nova vigência<input type="date" required value={renewStart} onChange={(e) => setRenewStart(e.target.value)} /></label>
                 <label>Prazo (meses)<input type="number" min="1" max="120" required value={renewMonths} onChange={(e) => setRenewMonths(Number(e.target.value))} /></label>
