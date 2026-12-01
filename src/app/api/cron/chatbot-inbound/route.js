@@ -58,7 +58,7 @@ export async function inspectInboundDryRun() {
     for (const item of items) {
       const product = productsById.get(item.product_id);
       if (!product) throw new Error("missing_product");
-      if (product.active === true && ["CHATBOT_BASIC", "CHATBOT_AI"].includes(product.code)) {
+      if (["CHATBOT_BASIC", "CHATBOT_AI"].includes(product.code)) {
         if (!codes.has(item.contract_id)) codes.set(item.contract_id, new Set());
         codes.get(item.contract_id).add(product.code);
       }
