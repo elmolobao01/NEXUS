@@ -29,7 +29,8 @@ import {
 } from "./dashboard-data";
 
 export default function AdminDashboard({initialSection="Visão executiva"}={}) {
-  const [secao, setSecao] = useState(initialSection);
+  const [secao, setSectionState] = useState(initialSection);
+  function setSecao(item){setSectionState(item);window.history.replaceState(null,'',item==='Sessões'?'/admin/sessoes':'/admin');}
   const [menuAberto, setMenuAberto] = useState(false);
   const [novoClienteRequest, setNovoClienteRequest] = useState(0);
 

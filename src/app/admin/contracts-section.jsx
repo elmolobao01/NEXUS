@@ -352,8 +352,8 @@ export default function ContractsSection() {
                 <label>Prazo (meses)<input type="number" min="1" max="120" required value={renewMonths} onChange={(e) => setRenewMonths(Number(e.target.value))} /></label>
                 <p className="nexus-contract-hint">A renovação cria um novo contrato numerado, preservando o original e vinculando o histórico. Valores são recalculados pelas regras comerciais atuais.</p>
               </>}
-              <label>Justificativa obrigatória<textarea required minLength={10} maxLength={2000} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Informe o motivo e os detalhes da operação" /></label>
-              <footer><button type="button" className="root2-button neutral" disabled={actionSaving} onClick={() => setSelectedContract(null)}>Voltar</button><button type="submit" className="root2-button primary" disabled={actionSaving || reason.trim().length < 10}>{actionSaving ? "Processando…" : "Confirmar operação"}</button></footer>
+              <label>Justificativa obrigatória (mínimo de 10 caracteres)<textarea required minLength={10} maxLength={2000} rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Informe o motivo e os detalhes da operação" /></label>
+              <p className="nexus-contract-hint">{reason.trim().length}/10 caracteres mínimos</p>{message&&<p role="alert">{message}</p>}<footer><button type="button" className="root2-button neutral" disabled={actionSaving} onClick={() => setSelectedContract(null)}>Voltar</button><button type="submit" className="root2-button primary" disabled={actionSaving || reason.trim().length < 10}>{actionSaving ? "Processando…" : "Confirmar operação"}</button></footer>
             </form>}
           </section>
         </div>
