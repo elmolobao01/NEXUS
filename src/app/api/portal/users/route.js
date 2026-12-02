@@ -1,3 +1,4 @@
+import { validLease } from "@/lib/auth/portal-lease";
 import { NextResponse } from "next/server";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -35,7 +36,7 @@ async function getRequester(token) {
 export async function GET(request) {
   try {
     const token = getToken(request);
-    const requester = await getRequester(token);
+    const requester = await validLease(token).catch(()=>false) ? await getRequester(token) : null;
     if (!requester || !["NEXUS_ROOT", "NEXUS_ADMIN", "CLIENT_ADMIN", "MANAGER"].includes(requester.profile)) {
       return json("Acesso não autorizado.", 403);
     }
@@ -58,7 +59,7 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const token = getToken(request);
-    const requester = await getRequester(token);
+    const requester = await validLease(token).catch(()=>false) ? await getRequester(token) : null;
     if (!requester || !["NEXUS_ROOT", "NEXUS_ADMIN", "CLIENT_ADMIN"].includes(requester.profile)) {
       return json("Acesso não autorizado.", 403);
     }
@@ -120,7 +121,7 @@ export async function POST(request) {
 export async function PATCH(request) {
   try {
     const token = getToken(request);
-    const requester = await getRequester(token);
+    const requester = await validLease(token).catch(()=>false) ? await getRequester(token) : null;
     if (!requester || !["NEXUS_ROOT", "NEXUS_ADMIN", "CLIENT_ADMIN"].includes(requester.profile)) {
       return json("Acesso não autorizado.", 403);
     }
