@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useState} from 'react';
+const CACHE_TTL=30000;
 const states={available:['Disponível','#6B7280'],reserved:['Reservado','#EAB308'],occupied:['Ocupado','#16A34A'],checkout:['Check-out realizado','#2563EB'],cleaning:['Aguardando limpeza','#EA580C'],maintenance:['Manutenção','#DC2626'],unverified:['Situação não apurada','#64748b']};
 export default function HotelMap({dashboard=false,onOpen,mode='Mapa de Hospedagem',unit='',onUnitChange,cache}){
  const [units,U]=useState([]),[data,D]=useState(null),[selected,R]=useState(''),[error,E]=useState(''),[busy,B]=useState(false),[version,V]=useState(0),[form,F]=useState({guest:'',arrival:'',departure:'',nightly:''});
@@ -7,7 +8,7 @@ export default function HotelMap({dashboard=false,onOpen,mode='Mapa de Hospedage
   let live=true;
   const key=unit||'';
   const entry=cache?.get(key);
-  const hit=entry&&Date.now()-entry.at<=10000?entry:null;
+  const hit=entry&&Date.now()-entry.at<=CACHE_TTL?entry:null;
   let pending=false;
   D(hit?.data||null); E('');
   if(hit?.data){U(hit.data.units||[]);}
@@ -24,7 +25,7 @@ export default function HotelMap({dashboard=false,onOpen,mode='Mapa de Hospedage
    }catch(e){if(live){D(null);E(e.message);}}finally{pending=false;}
   }
   if(!hit)load();
-  const refresh=()=>{if(!document.hidden)load();};
+  const refresh=()=>{const recent=cache?.get(key);if(!document.hidden&&(!recent||Date.now()-recent.at>CACHE_TTL))load();};
   document.addEventListener('visibilitychange',refresh);
   return()=>{live=false;document.removeEventListener('visibilitychange',refresh);};
  },[unit,version,cache]);

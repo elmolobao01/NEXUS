@@ -1,16 +1,17 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import dynamic from "next/dynamic";
 import {usePortalSession} from "./single-tab";
-import UsersManagement from "./users-management";
-import OrganizationSettings from "./organization-settings";
+const UsersManagement = dynamic(() => import("./users-management"), { loading: () => <section className="client-panel">Carregando…</section> });
+const OrganizationSettings = dynamic(() => import("./organization-settings"), { loading: () => <section className="client-panel">Carregando…</section> });
 import { ChatDock, themes, usePreferences } from "./operational-workspace";
 import "./operational.css";
-import ChatbotSettings from "./chatbot-settings";
-import Financeiro from "./financeiro";
-import Hotelaria from "./hotelaria";
+const ChatbotSettings = dynamic(() => import("./chatbot-settings"), { loading: () => <section className="client-panel">Carregando…</section> });
+const Financeiro = dynamic(() => import("./financeiro"), { loading: () => <section className="client-panel">Carregando…</section> });
+const Hotelaria = dynamic(() => import("./hotelaria"), { loading: () => <section className="client-panel">Carregando…</section> });
 import HotelMap from "./hotel-map";
-import OperationalProducts from "./operational-products";
+const OperationalProducts = dynamic(() => import("./operational-products"), { loading: () => <section className="client-panel">Carregando…</section> });
 
 const isIndicator = f => /indicador|ocupação|rentabilidade|revpar|ticket médio/i.test(f);
 const isReport = f => /relatório/i.test(f);
@@ -77,7 +78,7 @@ export default function PortalPage() {
   useEffect(()=>{const change=()=>setFull(Boolean(document.fullscreenElement));document.addEventListener('fullscreenchange',change);return()=>document.removeEventListener('fullscreenchange',change);},[]);
   useEffect(()=>{if(!profile)return;const header=document.querySelector('.plenium-fixed-navigation');const shell=header?.closest('.plenium-operational');if(!header||!shell)return;const measure=()=>shell.style.setProperty('--plenium-nav-height',`${header.offsetHeight}px`);measure();const observer=new ResizeObserver(measure);observer.observe(header);return()=>observer.disconnect();},[profile]);
   async function toggleFull(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{setAlert('Tela cheia indisponível neste navegador.');}}
-  useEffect(()=>{if(!identity)return;let alive=true,busy=false;async function refresh(){if(busy||document.hidden)return;busy=true;try{await Promise.all([ (async()=>{try{const r=await fetch('/api/portal/products',{cache:'no-store'});const d=await r.json();if(!r.ok||!Array.isArray(d.products))throw Error();if(alive){setLicenses(d.products);setLicenseError(false);}}catch{if(alive){setLicenses(null);setLicenseError(true);}}})(),(async()=>{try{const r=await fetch('/api/portal/chatbot',{cache:'no-store'});const d=await r.json();if(alive)setChatPlan(r.ok?d.plan:null);}catch{if(alive)setChatPlan(null);}})()]);}finally{busy=false;}}refresh();const timer=setInterval(refresh,60000);document.addEventListener("visibilitychange",refresh);return()=>{alive=false;clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};},[identity]);
+  useEffect(()=>{if(!identity)return;let alive=true,busy=false,lastAttempt=0;async function refresh(){if(busy||document.hidden||Date.now()-lastAttempt<55000)return;busy=true;lastAttempt=Date.now();try{await Promise.all([ (async()=>{try{const r=await fetch('/api/portal/products',{cache:'no-store'});const d=await r.json();if(!r.ok||!Array.isArray(d.products))throw Error();if(alive){setLicenses(d.products);setLicenseError(false);}}catch{if(alive){setLicenses(null);setLicenseError(true);}}})(),(async()=>{try{const r=await fetch('/api/portal/chatbot',{cache:'no-store'});const d=await r.json();if(alive)setChatPlan(r.ok?d.plan:null);}catch{if(alive)setChatPlan(null);}})()]);}finally{busy=false;}}refresh();const timer=setInterval(refresh,60000);document.addEventListener("visibilitychange",refresh);return()=>{alive=false;clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};},[identity]);
 
   useEffect(() => {
     let active = true;
