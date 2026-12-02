@@ -3,12 +3,12 @@ import SingleTab from "./single-tab";
 import { requireAuthenticatedUser } from "./auth-guard";
 
 export default async function PortalLayout({ children }) {
-  await requireAuthenticatedUser([
+  const session = await requireAuthenticatedUser([
     "CLIENT_ADMIN",
     "MANAGER",
     "SUPERVISOR",
     "OPERATOR",
     "VIEWER",
   ]);
-  return <SingleTab>{children}</SingleTab>;
+  return <SingleTab session={{profile:session.profile,organizationId:session.organizationId,user:{id:session.user.id}}}>{children}</SingleTab>;
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import {usePortalSession} from "./single-tab";
 import UsersManagement from "./users-management";
 import OrganizationSettings from "./organization-settings";
 import { ChatDock, themes, usePreferences } from "./operational-workspace";
@@ -45,6 +46,8 @@ function CentralCliente({ central }) {
 }
 
 export default function PortalPage() {
+  const initialSession=usePortalSession();
+  const hotelCache=useRef(new Map());
   const [central, setCentral] = useState(null);
   const [profile, setProfile] = useState(null);
   const [organization, setOrganization] = useState({ nomeFantasia: "Carregando organização" });
@@ -68,20 +71,18 @@ export default function PortalPage() {
   const featureProduct=selected==='Gestão'?management:current;
   const options=selected==='Configurações'?[...(canEdit?["Dados do negócio","Unidades","Usuários e permissões"]:[]),"Preferências e notificações"]:hotel&&selected==='Cadastros'?["Hóspedes","Acomodações","Categorias de acomodações","Tarifas","Diárias","Produtos e serviços"]:hotel&&selected==='Operação'?["Mapa de Hospedagem","Mapa de disponibilidade","Recepção","Reservas","Check-in","Hospedagens em andamento","Consumos","Check-out","Limpeza e Governança","Manutenção","Ocorrências"]:guideOptions[selected]||[...new Set((featureProduct?.features||[]).filter(f=>selected==='Indicadores'?isIndicator(f):selected==='Relatórios'?isReport(f):selected==='Gestão'?true:!isReport(f)&&!isIndicator(f)))];
   const option=options.includes(activeOption)?activeOption:options[0];
-  function chooseGuide(item){setActiveModule(item);setActiveOption(null);}
+  function chooseGuide(item){if(["Cadastros","Configurações"].includes(selected))hotelCache.current.clear();setActiveModule(item);setActiveOption(null);}
   useEffect(()=>{window.scrollTo(0,0);},[selected,option]);
   const licensedChat=["CHATBOT_BASIC","CHATBOT_AI"].includes(chatPlan);
   useEffect(()=>{const change=()=>setFull(Boolean(document.fullscreenElement));document.addEventListener('fullscreenchange',change);return()=>document.removeEventListener('fullscreenchange',change);},[]);
   useEffect(()=>{if(!profile)return;const header=document.querySelector('.plenium-fixed-navigation');const shell=header?.closest('.plenium-operational');if(!header||!shell)return;const measure=()=>shell.style.setProperty('--plenium-nav-height',`${header.offsetHeight}px`);measure();const observer=new ResizeObserver(measure);observer.observe(header);return()=>observer.disconnect();},[profile]);
   async function toggleFull(){try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{setAlert('Tela cheia indisponível neste navegador.');}}
-  useEffect(()=>{if(!identity)return;let alive=true;async function refresh(){await Promise.all([ (async()=>{try{const r=await fetch('/api/portal/products',{cache:'no-store'});const d=await r.json();if(!r.ok||!Array.isArray(d.products))throw Error();if(alive){setLicenses(d.products);setLicenseError(false);}}catch{if(alive){setLicenses(null);setLicenseError(true);}}})(),(async()=>{try{const r=await fetch('/api/portal/chatbot',{cache:'no-store'});const d=await r.json();if(alive)setChatPlan(r.ok?d.plan:null);}catch{if(alive)setChatPlan(null);}})()]);}refresh();const timer=setInterval(refresh,60000);return()=>{alive=false;clearInterval(timer);};},[identity]);
+  useEffect(()=>{if(!identity)return;let alive=true,busy=false;async function refresh(){if(busy||document.hidden)return;busy=true;try{await Promise.all([ (async()=>{try{const r=await fetch('/api/portal/products',{cache:'no-store'});const d=await r.json();if(!r.ok||!Array.isArray(d.products))throw Error();if(alive){setLicenses(d.products);setLicenseError(false);}}catch{if(alive){setLicenses(null);setLicenseError(true);}}})(),(async()=>{try{const r=await fetch('/api/portal/chatbot',{cache:'no-store'});const d=await r.json();if(alive)setChatPlan(r.ok?d.plan:null);}catch{if(alive)setChatPlan(null);}})()]);}finally{busy=false;}}refresh();const timer=setInterval(refresh,60000);document.addEventListener("visibilitychange",refresh);return()=>{alive=false;clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};},[identity]);
 
   useEffect(() => {
     let active = true;
-    fetch("/api/auth/session?scope=portal", { cache: "no-store" })
-      .then((response) => response.ok ? response.json() : null)
-      .then((session) => {
-        if (!active || !session?.authenticated) return;
+    const session=initialSession;
+    if(session?.user?.id){
         setProfile(session.profile);
         setIdentity(`plenium:workspace:${session.organizationId}:${session.user.id}`);
         
@@ -89,7 +90,7 @@ export default function PortalPage() {
           fetch("/api/portal/context", { cache: "no-store" })
             .then((r) => r.ok ? r.json() : null)
             .then((ctx) => {
-              if (!ctx?.organization) return;
+              if (!active || !ctx?.organization) return;
               setOrganization({ id: ctx.organization.id, nomeFantasia: ctx.organization.name, razaoSocial: ctx.organization.legal_name || ctx.organization.name, segmento: ctx.organization.segment, logoUrl: ctx.organization.logo_url || null, contatos: { email: ctx.organization.email, telefone: ctx.organization.phone }, configuracoes: ctx.organization.settings || {} });
               if (ctx.units) setUnits(ctx.units.map((u) => ({ id: u.id, nome: u.name, principal: u.is_main })));
             })
@@ -98,10 +99,9 @@ export default function PortalPage() {
         // O responsável contratual entra diretamente na Central; os demais
         // perfis entram na operação autorizada, sem escolha manual.
         setActiveModule("Dashboard");
-      })
-      .catch(() => {});
+    }
     return () => { active = false; };
-  }, []);
+  }, [initialSession]);
 
   useEffect(()=>{if(selected!=="Central do Cliente"||!canManageSubscription||option!=="Minha assinatura")return;let live=true;fetch("/api/portal/subscription",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(live)setCentral(d)}).catch(()=>{});return()=>{live=false};},[selected,option,canManageSubscription]);
   async function logout() { const r=await fetch("/api/auth/logout?scope=portal", { method: "POST" }); if(r.ok) window.location.href = "/login"; else alert("Não foi possível encerrar a sessão. Tente novamente."); }
@@ -115,7 +115,7 @@ export default function PortalPage() {
   {!preferences.sidebarCollapsed&&<nav aria-label={`Opções de ${guideLabel(selected)}`}><h2>{guideLabel(selected)}</h2>{options.map(item=><button key={item} aria-current={option===item?'page':undefined} onClick={()=>setActiveOption(item)}>{item}</button>)}{!options.length&&<p>Nenhuma opção prevista.</p>}</nav>}</aside>}
   <section className="client-workspace"><header className="client-topbar"><div><span className="eyebrow">AMBIENTE PLENIUM</span><h1>{option||guideLabel(selected)}</h1><p>{current?`PLENIUM ${current.name} · ${current.plan}`:organization.nomeFantasia}</p></div></header>
   {alert&&<div role="status" className="client-panel">{alert} <button className="ghost-button" onClick={()=>setAlert('')}>Dispensar</button></div>}
-  {selected==='Central do Cliente'&&canManageSubscription?(option==='Meu Financeiro'?<Financeiro/>:option==='Meus Produtos'?<OperationalProducts/>:option==='Suporte'?<section className="client-panel"><h3>Suporte PLENIUM</h3><p>Entre em contato com nossa equipe.</p><a href="mailto:contato@pleniumgestao.com.br">contato@pleniumgestao.com.br</a><p>Central de chamados ainda não disponível.</p></section>:<CentralCliente central={central}/>):selected==='Meu Chatbot'&&canEdit&&licensedChat?<ChatbotSettings canEdit={canEdit}/>:selected==='Configurações'?(option==='Usuários e permissões'&&canEdit?<UsersManagement organizationId={organization.id} canInvite={canManageSubscription}/>:canEdit&&['Dados do negócio','Unidades'].includes(option)?<OrganizationSettings organization={organization} organizationId={organization.id} mode={option==='Unidades'?'units':'business'}/>:<section className="client-panel"><h3>Preferências e notificações</h3>{licensedChat&&profile!=='VIEWER'&&<label><input type="checkbox" checked={!!preferences.alerts} onChange={e=>update({alerts:e.target.checked})}/> Alertas de novas mensagens</label>}</section>):selected==='Dashboard'?(hotel?<HotelMap unit={hotelUnit} onUnitChange={setHotelUnit} dashboard onOpen={()=>chooseGuide('Operação')}/>:<section className="client-panel"><h2>Dashboard do negócio</h2><p>Unidades cadastradas: {units.length}</p></section>):selected==='Cadastros'&&hotel&&['Hóspedes','Acomodações'].includes(option)?<Hotelaria key={option} kind={option==='Acomodações'?'rooms':'guests'}/>:selected==='Operação'&&hotel&&['Mapa de Hospedagem','Mapa de disponibilidade','Recepção','Reservas','Check-in','Hospedagens em andamento','Check-out','Limpeza e Governança','Manutenção'].includes(option)?<HotelMap key={option} mode={option} unit={hotelUnit} onUnitChange={setHotelUnit}/>:featureProduct?<section className="client-panel"><h2>{option||guideLabel(selected)}</h2><p>{featureProduct.name} · {featureProduct.plan}</p><p>Funcionalidade ainda não disponível para operação.</p></section>:null}
+  {selected==='Central do Cliente'&&canManageSubscription?(option==='Meu Financeiro'?<Financeiro/>:option==='Meus Produtos'?<OperationalProducts/>:option==='Suporte'?<section className="client-panel"><h3>Suporte PLENIUM</h3><p>Entre em contato com nossa equipe.</p><a href="mailto:contato@pleniumgestao.com.br">contato@pleniumgestao.com.br</a><p>Central de chamados ainda não disponível.</p></section>:<CentralCliente central={central}/>):selected==='Meu Chatbot'&&canEdit&&licensedChat?<ChatbotSettings canEdit={canEdit}/>:selected==='Configurações'?(option==='Usuários e permissões'&&canEdit?<UsersManagement organizationId={organization.id} canInvite={canManageSubscription}/>:canEdit&&['Dados do negócio','Unidades'].includes(option)?<OrganizationSettings organization={organization} organizationId={organization.id} mode={option==='Unidades'?'units':'business'}/>:<section className="client-panel"><h3>Preferências e notificações</h3>{licensedChat&&profile!=='VIEWER'&&<label><input type="checkbox" checked={!!preferences.alerts} onChange={e=>update({alerts:e.target.checked})}/> Alertas de novas mensagens</label>}</section>):selected==='Dashboard'?(hotel?<HotelMap key={`dashboard:${hotelUnit}`} cache={hotelCache.current} unit={hotelUnit} onUnitChange={setHotelUnit} dashboard onOpen={()=>chooseGuide('Operação')}/>:<section className="client-panel"><h2>Dashboard do negócio</h2><p>Unidades cadastradas: {units.length}</p></section>):selected==='Cadastros'&&hotel&&['Hóspedes','Acomodações'].includes(option)?<Hotelaria key={option} kind={option==='Acomodações'?'rooms':'guests'}/>:selected==='Operação'&&hotel&&['Mapa de Hospedagem','Mapa de disponibilidade','Recepção','Reservas','Check-in','Hospedagens em andamento','Check-out','Limpeza e Governança','Manutenção'].includes(option)?<HotelMap cache={hotelCache.current} key={`${option}:${hotelUnit}`} mode={option} unit={hotelUnit} onUnitChange={setHotelUnit}/>:featureProduct?<section className="client-panel"><h2>{option||guideLabel(selected)}</h2><p>{featureProduct.name} · {featureProduct.plan}</p><p>Funcionalidade ainda não disponível para operação.</p></section>:null}
 
   {licensedChat&&profile!=='VIEWER'&&<ChatDock key={identity} accent={themes[current?.family]||'#475569'} preferences={preferences} update={update} open={chatOpen} setOpen={setChatOpen} onAlert={()=>setAlert('Nova mensagem recebida no WhatsApp.')}/> }
   </section></div></main>;
