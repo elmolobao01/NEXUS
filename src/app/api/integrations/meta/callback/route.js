@@ -1,3 +1,4 @@
+import { validLease } from "@/lib/auth/portal-lease";
 import { createHmac, createHash, timingSafeEqual, randomBytes, createCipheriv } from "node:crypto";
 
 export const runtime = "nodejs";
@@ -60,7 +61,7 @@ async function complete(request, params, sdk) {
   if (sdk) {
     const bearer = request.cookies.get("nexus_portal_access_token")?.value;
     const anon = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (!bearer || !anon) return reply("Sessão inválida.", 401);
+    if (!bearer || !anon || !await validLease(bearer).catch(()=>false)) return reply("Sessão inválida.", 401);
     try {
       const auth = await fetch(`${url}/auth/v1/user`, { headers: { apikey: anon, Authorization: `Bearer ${bearer}` }, cache: "no-store" });
       if (!auth.ok) return reply("Sessão inválida.", 401);
