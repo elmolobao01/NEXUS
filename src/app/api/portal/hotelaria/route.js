@@ -19,17 +19,19 @@ async function handle(request) {
     const profiles=await rows(`nexus_user_profiles?select=organization_id,profile&user_id=eq.${encodeURIComponent(user.id)}&active=eq.true&limit=501`);
     if(profiles.length!==1||!["CLIENT_ADMIN","MANAGER","SUPERVISOR","OPERATOR","VIEWER"].includes(profiles[0].profile)||!profiles[0].organization_id) return reply({message:"Acesso não autorizado."},403);
     const org=encodeURIComponent(profiles[0].organization_id);
-    const organizations=await rows(`nexus_organizations?select=id&status=eq.active&id=eq.${org}`);
+    const role=profiles[0].profile;
+    const [organizations,clients,allUnits,grants]=await Promise.all([
+      rows(`nexus_organizations?select=id&status=eq.active&id=eq.${org}`),
+      rows(`nexus_clients?select=id&organization_id=eq.${org}&status=eq.active&limit=501`),
+      rows(`nexus_organization_units?select=id,name&organization_id=eq.${org}&active=eq.true&order=name.asc&limit=501`),
+      ["CLIENT_ADMIN","MANAGER"].includes(role)?null:rows(`nexus_user_unit_access?select=unit_id&organization_id=eq.${org}&user_id=eq.${encodeURIComponent(user.id)}&active=eq.true&limit=501`)
+    ]);
     if(organizations.length!==1) return reply({message:"Organização indisponível."},403);
-    const clients=await rows(`nexus_clients?select=id&organization_id=eq.${org}&status=eq.active&limit=501`);
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     const contracts=clients.length?await rows(`nexus_contracts?select=id,nexus_contract_items(nexus_products(id,code))&client_id=in.(${clients.map(c=>encodeURIComponent(c.id)).join(',')})&status=eq.active&start_date=lte.${today}&or=(end_date.is.null,end_date.gte.${today})&limit=501`):[];
     const products=contracts.flatMap(c=>(c.nexus_contract_items||[]).map(i=>i.nexus_products).filter(Boolean));
     const license=commercialScope(products).find(p=>p.family==='HOTELARIA');
     if(!license) return reply({message:'Hotelaria não contratada.'},403);
-    const role=profiles[0].profile;
-    const allUnits=await rows(`nexus_organization_units?select=id,name&organization_id=eq.${org}&active=eq.true&order=name.asc&limit=501`);
-    const grants=['CLIENT_ADMIN','MANAGER'].includes(role)?null:await rows(`nexus_user_unit_access?select=unit_id&organization_id=eq.${org}&user_id=eq.${encodeURIComponent(user.id)}&active=eq.true&limit=501`);
     const units=allUnits.filter(u=>!grants||grants.some(g=>g.unit_id===u.id));
     const q=new URL(request.url).searchParams;
     const kind=q.get('kind'), unit=q.get('unit');
