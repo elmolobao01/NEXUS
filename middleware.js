@@ -5,8 +5,9 @@ const CLIENT_PROFILES = new Set(["CLIENT_ADMIN", "MANAGER", "SUPERVISOR", "OPERA
 
 export function middleware(request) {
   const { pathname } = request.nextUrl;
-  const token = request.cookies.get("nexus_access_token")?.value;
-  const profile = request.cookies.get("nexus_profile")?.value;
+  const scope = pathname.startsWith("/admin") ? "admin" : "portal";
+  const token = request.cookies.get(`nexus_${scope}_access_token`)?.value;
+  const profile = request.cookies.get(`nexus_${scope}_profile`)?.value;
 
   if (!token || !profile) {
     const url = new URL("/login", request.url);
