@@ -1,3 +1,4 @@
+import { validLease } from "@/lib/auth/portal-lease";
 import {db} from '@/lib/finance/service.mjs';
 import {PLATFORM,OPERATION} from '@/lib/auth/master-context';
 export const dynamic='force-dynamic';
@@ -8,7 +9,7 @@ export async function GET(request){
  const base=process.env.NEXT_PUBLIC_SUPABASE_URL;
  const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
  const token=request.cookies.get('nexus_portal_access_token')?.value;
- if(!token)return reply({message:'Sessão inválida.'},401);
+ if(!token||!await validLease(token).catch(()=>false))return reply({message:'Sessão inválida.'},401);
  if(!base||!key)return reply({message:'Serviço indisponível.'},503);
  try{
   const auth=await fetch(`${base}/auth/v1/user`,{headers:{apikey:key,Authorization:`Bearer ${token}`},cache:'no-store'});
