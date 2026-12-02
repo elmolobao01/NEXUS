@@ -1,3 +1,4 @@
+import { validLease } from "@/lib/auth/portal-lease";
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export async function GET(request) {
     const scope = request.nextUrl.searchParams.get("scope");
     if (!["admin", "portal"].includes(scope)) return unauthorized();
     const token = request.cookies.get(`nexus_${scope}_access_token`)?.value;
-    if (!token || !URL || !KEY) return unauthorized();
+    if (!token || !URL || !KEY || (scope === "portal" && !await validLease(token))) return unauthorized();
 
     const headers = { apikey: KEY, Authorization: `Bearer ${token}` };
     const auth = await fetch(`${URL}/auth/v1/user`, { headers, cache: "no-store" });
