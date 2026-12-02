@@ -1,3 +1,4 @@
+import { validLease } from "@/lib/auth/portal-lease";
 import { NextResponse } from "next/server";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -15,7 +16,7 @@ async function requester(accessToken) {
 
 export async function GET(request) {
   try {
-    const accessToken = token(request); const p = await requester(accessToken);
+    const accessToken = token(request); const p = await validLease(accessToken).catch(()=>false) ? await requester(accessToken) : null;
     if (!p?.active) return json("Acesso não autorizado.", 403);
     const org = request.nextUrl.searchParams.get("organizationId") || p.organization_id;
     const r = await fetch(`${URL}/rest/v1/nexus_organization_units?organization_id=eq.${encodeURIComponent(org)}&select=id,organization_id,name,code,is_main,active,created_at&order=is_main.desc,name.asc`, { headers: h(accessToken), cache: "no-store" });
@@ -27,7 +28,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const accessToken = token(request); const p = await requester(accessToken);
+    const accessToken = token(request); const p = await validLease(accessToken).catch(()=>false) ? await requester(accessToken) : null;
     if (!p?.active || !["NEXUS_ROOT","NEXUS_ADMIN","CLIENT_ADMIN","MANAGER"].includes(p.profile)) return json("Acesso não autorizado.", 403);
     const body = await request.json();
     const organizationId = body.organizationId || p.organization_id;
@@ -43,7 +44,7 @@ export async function POST(request) {
 
 export async function PATCH(request) {
   try {
-    const accessToken = token(request); const p = await requester(accessToken);
+    const accessToken = token(request); const p = await validLease(accessToken).catch(()=>false) ? await requester(accessToken) : null;
     if (!p?.active || !["NEXUS_ROOT","NEXUS_ADMIN","CLIENT_ADMIN","MANAGER"].includes(p.profile)) return json("Acesso não autorizado.", 403);
     const body = await request.json();
     if (!body.unitId) return json("Unidade obrigatória.", 400);
