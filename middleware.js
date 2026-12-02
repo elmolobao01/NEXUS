@@ -1,9 +1,10 @@
+import { validLease, needsRefresh, refreshPortal, setPortalTokens } from "./src/lib/auth/portal-lease";
 import { NextResponse } from "next/server";
 
 const ADMIN_PROFILES = new Set(["NEXUS_ROOT", "NEXUS_ADMIN"]);
 const CLIENT_PROFILES = new Set(["CLIENT_ADMIN", "MANAGER", "SUPERVISOR", "OPERATOR", "VIEWER"]);
 
-export function middleware(request) {
+export async function middleware(request) {
   const { pathname } = request.nextUrl;
   const scope = pathname.startsWith("/admin") ? "admin" : "portal";
   const token = request.cookies.get(`nexus_${scope}_access_token`)?.value;
@@ -29,6 +30,21 @@ export function middleware(request) {
     return NextResponse.redirect(new URL("/acesso-negado", request.url));
   }
 
+  if(scope === 'portal') {
+    try {
+      if(!await validLease(token)) return NextResponse.redirect(new URL('/login',request.url));
+      if(needsRefresh(token)) {
+        const result=await refreshPortal(token,request.cookies.get('nexus_portal_refresh_token')?.value);
+        if(result.status===401) return NextResponse.redirect(new URL('/login',request.url));
+        if(result.status!==200) return new NextResponse('Autenticação temporariamente indisponível. Atualize a página.',{status:503});
+        request.cookies.set('nexus_portal_access_token',result.data.access_token);
+        request.cookies.set('nexus_portal_refresh_token',result.data.refresh_token);
+        const response=NextResponse.next({request:{headers:request.headers}});
+        setPortalTokens(response,{...result.data,profile,organization:request.cookies.get('nexus_portal_organization')?.value},request.cookies.get('nexus_portal_remember')?.value==='1');
+        return response;
+      }
+    } catch { return new NextResponse('Autenticação temporariamente indisponível. Atualize a página.',{status:503}); }
+  }
   return NextResponse.next();
 }
 
