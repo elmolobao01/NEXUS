@@ -1,4 +1,4 @@
-import { digest, leaseRpc } from "@/lib/auth/portal-lease";
+import { sessionHash, leaseRpc } from "@/lib/auth/portal-lease";
 import { NextResponse } from "next/server";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -99,7 +99,10 @@ export async function POST(request) {
     });
 
     const scope = ["NEXUS_ROOT", "NEXUS_ADMIN"].includes(profile.profile) ? "admin" : "portal";
-    if (scope === "portal" && !await leaseRpc("claim", {p_user:authData.user.id,p_hash:await digest(authData.access_token)})) return NextResponse.json({message:"Sua conta já possui uma sessão ativa. Encerre o acesso anterior para continuar."},{status:409});
+    const hash = scope === "portal" ? await sessionHash(authData.access_token) : null;
+    if (scope === "portal" && !hash) return NextResponse.json({message:"Sessão Supabase inválida."},{status:503});
+    if (scope === "portal" && !await leaseRpc("claim", {p_user:authData.user.id,p_hash:hash})) return NextResponse.json({message:"Sua conta já possui uma sessão ativa. Encerre o acesso anterior para continuar."},{status:409});
+    if(scope === "portal") response.cookies.set("nexus_portal_remember", manterConectado?"1":"0", cookieOptions(2592000));
     response.cookies.set(`nexus_${scope}_access_token`, authData.access_token, cookieOptions(maxAge));
     response.cookies.set(`nexus_${scope}_refresh_token`, authData.refresh_token || "", cookieOptions(60 * 60 * 24 * 30));
     response.cookies.set(`nexus_${scope}_profile`, profile.profile, cookieOptions(maxAge));
