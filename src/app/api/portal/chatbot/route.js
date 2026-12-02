@@ -1,3 +1,4 @@
+import { validLease } from "@/lib/auth/portal-lease";
 import { master, OPERATION, sameOrigin } from "@/lib/auth/master-context";
 import { NextResponse } from "next/server";
 
@@ -12,7 +13,7 @@ async function authorize(request) {
     return { headers: ctx.headers, entitlementHeaders: { apikey: KEY, Authorization: `Bearer ${ctx.token}`, "Content-Type": "application/json" }, profile: { organization_id: OPERATION, profile: "NEXUS_ROOT" }, institutional: true };
   }
   const token = request.cookies.get("nexus_portal_access_token")?.value;
-  if (!URL || !KEY || !token) return null;
+  if (!URL || !KEY || !token || !await validLease(token).catch(()=>false)) return null;
   const headers = { apikey: KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
   const auth = await fetch(`${URL}/auth/v1/user`, { headers, cache: "no-store" });
   if (!auth.ok) return null;
