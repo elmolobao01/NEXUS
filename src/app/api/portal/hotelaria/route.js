@@ -1,1 +1,69 @@
+import { validLease } from "@/lib/auth/portal-lease";
+import { commercialScope } from "@/lib/operational/scope.mjs";
+export const dynamic = "force-dynamic";
+const reply = (data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
+async function handle(request) {
+  const base=process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const token=request.cookies.get("nexus_portal_access_token")?.value;
+  if(!base||!key||!service) return reply({message:"Configuração indisponível."},503);
+  if(!token || !await validLease(token).catch(()=>false)) return reply({message:"Sessão inválida."},401);
+  try {
+    const auth=await fetch(`${base}/auth/v1/user`,{headers:{apikey:key,Authorization:`Bearer ${token}`},cache:"no-store"});
+    if(!auth.ok) return reply({message:"Sessão inválida."},401);
+    const user=await auth.json();
+    if(!user.id) return reply({message:"Sessão inválida."},401);
+    const headers={apikey:service,Authorization:`Bearer ${service}`};
+    async function rows(path){const r=await fetch(`${base}/rest/v1/${path}`,{headers,cache:"no-store"}); if(!r.ok) throw Error("Consulta indisponível"); const d=await r.json(); if(!Array.isArray(d)||d.length>=501) throw Error("Consulta incompleta"); return d;}
+    const profiles=await rows(`nexus_user_profiles?select=organization_id,profile&user_id=eq.${encodeURIComponent(user.id)}&active=eq.true&limit=501`);
+    if(profiles.length!==1||!["CLIENT_ADMIN","MANAGER","SUPERVISOR","OPERATOR","VIEWER"].includes(profiles[0].profile)||!profiles[0].organization_id) return reply({message:"Acesso não autorizado."},403);
+    const org=encodeURIComponent(profiles[0].organization_id);
+    const organizations=await rows(`nexus_organizations?select=id&status=eq.active&id=eq.${org}`);
+    if(organizations.length!==1) return reply({message:"Organização indisponível."},403);
+    const clients=await rows(`nexus_clients?select=id&organization_id=eq.${org}&status=eq.active&limit=501`);
+    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const contracts=clients.length?await rows(`nexus_contracts?select=id,nexus_contract_items(nexus_products(id,code))&client_id=in.(${clients.map(c=>encodeURIComponent(c.id)).join(',')})&status=eq.active&start_date=lte.${today}&or=(end_date.is.null,end_date.gte.${today})&limit=501`):[];
+    const products=contracts.flatMap(c=>(c.nexus_contract_items||[]).map(i=>i.nexus_products).filter(Boolean));
+    const license=commercialScope(products).find(p=>p.family==='HOTELARIA');
+    if(!license) return reply({message:'Hotelaria não contratada.'},403);
+    const role=profiles[0].profile;
+    const allUnits=await rows(`nexus_organization_units?select=id,name&organization_id=eq.${org}&active=eq.true&order=name.asc&limit=501`);
+    const grants=['CLIENT_ADMIN','MANAGER'].includes(role)?null:await rows(`nexus_user_unit_access?select=unit_id&organization_id=eq.${org}&user_id=eq.${encodeURIComponent(user.id)}&active=eq.true&limit=501`);
+    const units=allUnits.filter(u=>!grants||grants.some(g=>g.unit_id===u.id));
+    const q=new URL(request.url).searchParams;
+    const kind=q.get('kind'), unit=q.get('unit');
+    const table={guests:'nexus_hotel_guests',rooms:'nexus_hotel_rooms'}[kind];
+    if(!['guests','rooms'].includes(kind)) return reply({message:'Cadastro inválido.'},400);
+    const writable=['CLIENT_ADMIN','MANAGER','SUPERVISOR','OPERATOR'].includes(role);
+    if(request.method==='GET'&&!unit) return reply({units,writable,limit:license.limits.quartos});
+    if(!units.some(u=>u.id===unit)) return reply({message:'Unidade não autorizada.'},403);
+    const filter=`organization_id=eq.${org}&unit_id=eq.${encodeURIComponent(unit)}`;
+    if(request.method==='GET') {
+      const page=Number(q.get('page')||0); if(!Number.isSafeInteger(page)||page<0||page>100000) return reply({message:'Página inválida.'},400);
+      const data=await rows(`${table}?${filter}&select=*&order=name.asc,id.asc&limit=101&offset=${page*100}`);
+      return reply({items:data.slice(0,100),more:data.length>100,units,writable,limit:license.limits.quartos});
+    }
+    if(!writable) return reply({message:'Perfil sem permissão de edição.'},403);
+    if(request.headers.get('origin')!==new URL(request.url).origin) return reply({message:'Origem inválida.'},403);
+    const b=await request.json();
+    const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
+    const name=clean(b.name,160); if(!name) return reply({message:'Informe o nome.'},400);
+    let payload={name};
+    if(kind==='guests') {const email=clean(b.email,254); if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({message:'E-mail inválido.'},400); payload={...payload,email:email||null,phone:clean(b.phone,40)||null,document:clean(b.document,60).replace(/[.\s/-]/g,'').toUpperCase()||null};}
+    else {const capacity=Number(b.capacity),category=clean(b.category,100); if(!category||!Number.isInteger(capacity)||capacity<1||capacity>100) return reply({message:'Informe categoria e capacidade válida.'},400);payload={...payload,category,capacity};}
+    let path=table, method=request.method;
+    if(method==='PATCH'){if(!/^[0-9a-f-]{36}$/i.test(b.id||''))return reply({message:'Registro inválido.'},400);path+=`?${filter}&id=eq.${encodeURIComponent(b.id)}`;payload.updated_at=new Date().toISOString();}
+    else if(kind==='rooms'){path='rpc/nexus_hotel_create_room';payload={p_org:profiles[0].organization_id,p_unit:unit,p_name:name,p_category:payload.category,p_capacity:payload.capacity,p_limit:license.limits.quartos};}
+    else payload={...payload,organization_id:profiles[0].organization_id,unit_id:unit};
+    const r=await fetch(`${base}/rest/v1/${path}`,{method,headers:{...headers,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(payload),cache:'no-store'});
+    const data=await r.json();
+    if(!r.ok)return reply({message:data.code==='23505'?'Registro duplicado nesta unidade.':data.code==='P0001'?'Limite de acomodações atingido.':'Não foi possível salvar o cadastro.'},r.status===409?409:400);
+    if(method==='PATCH'&&(!Array.isArray(data)||data.length!==1))return reply({message:'Registro não encontrado.'},404);
+    return reply({ok:true});
+  } catch {return reply({message:"Não foi possível consultar a contratação."},503);}
+}
 
+export const GET=handle;
+export const POST=handle;
+export const PATCH=handle;
