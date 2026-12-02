@@ -34,11 +34,18 @@ async function handle(request) {
     const q=new URL(request.url).searchParams;
     const kind=q.get('kind'), unit=q.get('unit');
     const table={guests:'nexus_hotel_guests',rooms:'nexus_hotel_rooms'}[kind];
-    if(!['guests','rooms'].includes(kind)) return reply({message:'Cadastro inválido.'},400);
+    if(!['guests','rooms','operations'].includes(kind)) return reply({message:'Cadastro inválido.'},400);
     const writable=['CLIENT_ADMIN','MANAGER','SUPERVISOR','OPERATOR'].includes(role);
     if(request.method==='GET'&&!unit) return reply({units,writable,limit:license.limits.quartos});
     if(!units.some(u=>u.id===unit)) return reply({message:'Unidade não autorizada.'},403);
     const filter=`organization_id=eq.${org}&unit_id=eq.${encodeURIComponent(unit)}`;
+    if(kind==='operations') {
+      if(request.method!=='GET' && (!writable || request.headers.get('origin')!==new URL(request.url).origin)) return reply({message:'Operação não autorizada.'},403);
+      const b=request.method==='GET'?{}:await request.json();
+      const r=await fetch(`${base}/rest/v1/rpc/nexus_hotel_operate`,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({p_org:profiles[0].organization_id,p_unit:unit,p_actor:user.id,p_action:request.method==='GET'?'list':b.action,p_data:b}),cache:'no-store'});
+      const d=await r.json(); if(!r.ok)return reply({message:d.code==='P0001'?d.message:'Operação não concluída.'},400);
+      return reply({...d,units,writable});
+    }
     if(request.method==='GET') {
       const page=Number(q.get('page')||0); if(!Number.isSafeInteger(page)||page<0||page>100000) return reply({message:'Página inválida.'},400);
       const data=await rows(`${table}?${filter}&select=*&order=name.asc,id.asc&limit=101&offset=${page*100}`);
