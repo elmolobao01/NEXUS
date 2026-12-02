@@ -1,3 +1,4 @@
+import { validLease } from "@/lib/auth/portal-lease";
 import { NextResponse } from "next/server";
 
 const URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -6,7 +7,7 @@ const headers = (token) => ({ apikey: KEY, Authorization: `Bearer ${token}` });
 
 export async function GET(request) {
   const token = request.cookies.get("nexus_portal_access_token")?.value;
-  if (!URL || !KEY || !token) return NextResponse.json({ message: "Contexto organizacional indisponível." }, { status: 401 });
+  if (!URL || !KEY || !token || !await validLease(token).catch(()=>false)) return NextResponse.json({ message: "Contexto organizacional indisponível." }, { status: 401 });
 
   const auth = await fetch(`${URL}/auth/v1/user`, {headers:headers(token),cache:"no-store"});
   if (!auth.ok) return NextResponse.json({message:"Sessão inválida."},{status:401});
