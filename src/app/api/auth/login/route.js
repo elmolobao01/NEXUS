@@ -91,7 +91,7 @@ export async function POST(request) {
       return NextResponse.json({ message: "Este acesso está desativado." }, { status: 403 });
     }
 
-    const maxAge = manterConectado ? 60 * 60 * 24 * 30 : 60 * 60 * 8;
+    const maxAge = 60 * 60 * 24 * 30;
     const response = NextResponse.json({
       ok: true,
       redirectTo: ROUTES[profile.profile] || "/portal",
