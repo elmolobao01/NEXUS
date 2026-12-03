@@ -39,7 +39,7 @@ export async function refreshPortal(token,refresh) {
   return {status:200,data};
 }
 export function setPortalTokens(response,data,remember) {
-  const opts={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:remember?2592000:28800};
+  const opts={httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:2592000};
   response.cookies.set('nexus_portal_access_token',data.access_token,opts);
   response.cookies.set('nexus_portal_refresh_token',data.refresh_token,{...opts,maxAge:2592000});
   for(const name of ['profile','organization']) if(data[name]) response.cookies.set(`nexus_portal_${name === "claim" || name === "touch" ? name + "_v2" : name}`,data[name],opts);
