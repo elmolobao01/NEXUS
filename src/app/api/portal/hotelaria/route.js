@@ -46,7 +46,7 @@ async function handle(request) {
       if(request.method!=='GET' && (!writable || request.headers.get('origin')!==new URL(request.url).origin)) return reply({message:'Operação não autorizada.'},403);
       const b=request.method==='GET'?{}:await request.json();
       const r=await fetch(`${base}/rest/v1/rpc/nexus_hotel_operate`,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({p_org:profiles[0].organization_id,p_unit:unit,p_actor:user.id,p_action:request.method==='GET'?'list':b.action,p_data:b}),cache:'no-store'});
-      const d=await r.json(); if(!r.ok)return reply({message:d.code==='P0001'?d.message:'Operação não concluída.'},400);
+      const d=await r.json(); if(!r.ok)return reply({message:d.code==='23P01'?'Período indisponível.':d.code==='P0001'?d.message:'Operação não concluída.'},400);
       return reply({...d,units,writable,unit});
     }
     if(request.method==='GET') {
