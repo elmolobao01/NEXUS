@@ -14,7 +14,7 @@ export default function SingleTab({children,session}) {
    if(!lock){setState("blocked");return;}
    const hold=new Promise(resolve=>{release=resolve;});
    let busy=false;
-   async function beat(){if(disposed||busy)return;busy=true;try{const r=await fetch("/api/auth/portal-heartbeat",{method:"POST",cache:"no-store"});if(disposed)return;if(r.ok)setState("active");else if(r.status===401||r.status===409){setState("expired");stop();}else setState("unavailable");}catch{if(!disposed)setState("unavailable");}finally{busy=false;}}
+   async function beat(){if(disposed||busy)return;busy=true;try{const r=await fetch("/api/auth/portal-heartbeat",{method:"POST",cache:"no-store"});if(disposed)return;if(r.ok)setState("active");else if(r.status===401||r.status===409){setState("expired");stop();}else setState(s=>s==="active"?s:"unavailable");}catch{if(!disposed)setState(s=>s==="active"?s:"unavailable");}finally{busy=false;}}
    const resume=()=>{if(document.visibilityState==="visible")beat();};
    document.addEventListener("visibilitychange",resume);window.addEventListener("online",resume);
    await beat(); if(!disposed && release) timer=setInterval(beat,60000); await hold; document.removeEventListener("visibilitychange",resume);window.removeEventListener("online",resume);
