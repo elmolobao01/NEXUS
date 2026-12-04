@@ -15,11 +15,13 @@ export async function requireAuthenticatedUser(allowedProfiles) {
     cache: "no-store",
   });
 
-  if (!response.ok) redirect("/login");
+  if ([401,403].includes(response.status)) redirect("/login");
+  if (!response.ok) throw new Error("Autenticação temporariamente indisponível.");
   const user = await response.json();
   if (!user?.id) redirect("/login");
   const membership = await fetch(`${URL}/rest/v1/nexus_user_profiles?select=profile,organization_id,active&user_id=eq.${encodeURIComponent(user.id)}&active=eq.true&limit=1`, {headers:{apikey:KEY,Authorization:`Bearer ${token}`},cache:"no-store"});
-  if (!membership.ok) redirect("/acesso-negado");
+  if ([401,403].includes(membership.status)) redirect("/acesso-negado");
+  if (!membership.ok) throw new Error("Consulta de perfil temporariamente indisponível.");
   const row = (await membership.json())?.[0];
   if (!row?.profile || !row.organization_id) redirect("/acesso-negado");
   const {profile, organization_id: organizationId} = row;
