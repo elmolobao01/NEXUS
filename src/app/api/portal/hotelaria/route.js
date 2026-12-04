@@ -35,7 +35,7 @@ async function handle(request) {
     const units=allUnits.filter(u=>!grants||grants.some(g=>g.unit_id===u.id));
     const q=new URL(request.url).searchParams;
     const kind=q.get('kind'); let unit=q.get('unit');
-    if(kind==='operations' && request.method==='GET' && !unit && units.length===1) unit=units[0].id;
+    if(request.method==='GET' && !unit && units.length===1) unit=units[0].id;
     const table={guests:'nexus_hotel_guests',rooms:'nexus_hotel_rooms'}[kind];
     if(!['guests','rooms','operations','rates','catalog'].includes(kind)) return reply({message:'Cadastro inválido.'},400);
     const writable=['CLIENT_ADMIN','MANAGER','SUPERVISOR','OPERATOR'].includes(role);
@@ -65,8 +65,8 @@ async function handle(request) {
     if(kind==='rates') {
       const manage=['CLIENT_ADMIN','MANAGER','SUPERVISOR'].includes(role);
       if(request.method==='GET') {
-        const data=await rows(`nexus_hotel_rates?${filter}&select=*&order=category.asc&limit=501`);
-        return reply({items:data,units,writable:manage,manageCatalog,canDelete:role==='CLIENT_ADMIN',classifications:(await catalog('list')).items});
+        const [data,classification]=await Promise.all([rows(`nexus_hotel_rates?${filter}&select=*&order=category.asc&limit=501`),catalog('list')]);
+        return reply({items:data,units,writable:manage,manageCatalog,canDelete:role==='CLIENT_ADMIN',classifications:classification.items});
       }
       if(request.method!=='POST'||!manage||request.headers.get('origin')!==new URL(request.url).origin) return reply({message:'Operação não autorizada.'},403);
       const b=await request.json();
@@ -91,8 +91,8 @@ async function handle(request) {
       const term=(q.get('search')||'').trim().slice(0,160).replace(/[*,()%"\\]/g,' '); const doc=term.replace(/[^a-zA-Z0-9]/g,'');
       const search=kind==='guests'&&term?`&or=(name.ilike.*${encodeURIComponent(term)}*${doc?`,cpf.ilike.*${doc}*,rg.ilike.*${doc}*,document.ilike.*${doc}*`:''})`:'';
       const state=kind==='guests'&&q.get('status')!=='all'?`&active=eq.${q.get('status')!=='inactive'}`:'';
-      const data=await rows(`${table}?${filter}${state}${search}&select=*&order=name.asc,id.asc&limit=101&offset=${page*100}`);
-      return reply({items:data.slice(0,100),more:data.length>100,units,writable,manageCatalog,canDelete:role==='CLIENT_ADMIN',classifications:(await catalog('list')).items,limit:license.limits.quartos});
+      const [data,classification]=await Promise.all([rows(`${table}?${filter}${state}${search}&select=*&order=name.asc,id.asc&limit=101&offset=${page*100}`),catalog('list')]);
+      return reply({items:data.slice(0,100),more:data.length>100,units,writable,manageCatalog,canDelete:role==='CLIENT_ADMIN',classifications:classification.items,limit:license.limits.quartos});
     }
     if(!writable) return reply({message:'Perfil sem permissão de edição.'},403);
     if(request.headers.get('origin')!==new URL(request.url).origin) return reply({message:'Origem inválida.'},403);
