@@ -1,8 +1,7 @@
 "use client";
-import { useEffect, useState } from 'react';
-export default function OperationalProducts() {
- const [products,setProducts]=useState(null), [error,setError]=useState(false), [selected,setSelected]=useState('');
- useEffect(()=>{let active=true; fetch('/api/portal/products',{cache:'no-store'}).then(async r=>{if(!r.ok) throw Error();const d=await r.json();if(!Array.isArray(d.products)) throw Error();if(active)setProducts(d.products);}).catch(()=>{if(active)setError(true);});return()=>{active=false;};},[]);
+import { useState } from 'react';
+export default function OperationalProducts({products,error}) {
+ const [selected,setSelected]=useState('');
  const product=products?.find(p=>p.family===selected);
  if(error)return <section className="client-panel">Não foi possível verificar as licenças. Nenhum produto operacional foi liberado.</section>;
  if(!products)return <section className="client-panel">Verificando contratação vigente…</section>;

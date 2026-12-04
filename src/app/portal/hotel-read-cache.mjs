@@ -1,4 +1,4 @@
-// In-memory only; owned by the authenticated portal page. No guest records.
+// In-memory only; owned by the authenticated portal page. Short-lived records, never persisted to browser storage.
 export function createHotelReadCache(fetcher=fetch,clock=Date.now){
  const entries=new Map(); let generation=0;
  function clear(){generation++;entries.clear();}
@@ -12,7 +12,7 @@ export function createHotelReadCache(fetcher=fetch,clock=Date.now){
    if(epoch===generation){entry.pending=false;entry.at=clock();if(!new URL(url,'https://local.invalid').searchParams.get('unit')&&d.units?.length===1&&Array.isArray(d.items))entries.set(url.replace('unit=','unit='+encodeURIComponent(d.units[0].id)),entry);}
    return d;
   }).catch(e=>{if(entries.get(url)===entry)entries.delete(url);throw e;});
-  entries.set(url,entry);return entry.promise;
+  entries.set(url,entry);while(entries.size>40)entries.delete(entries.keys().next().value);return entry.promise;
  }
  return {read,clear};
 }
