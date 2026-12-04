@@ -8,7 +8,7 @@ const CLIENT_PROFILES = new Set(["CLIENT_ADMIN", "MANAGER", "SUPERVISOR", "OPERA
 export async function middleware(request) {
   const { pathname } = request.nextUrl;
   const api = pathname.startsWith("/api/");
-  const scope = pathname.startsWith("/admin") || pathname.startsWith("/api/admin/") || pathname === "/api/auth/admin-heartbeat" ? "admin" : "portal";
+  const scope = pathname.startsWith("/admin") || pathname.startsWith("/api/admin/") || pathname === "/api/auth/admin-heartbeat" || pathname === "/api/portal-sessions" || (pathname === "/api/auth/session" && request.nextUrl.searchParams.get("scope") === "admin") ? "admin" : "portal";
   const denied = () => api ? NextResponse.json({message:"Sessão inválida."},{status:401}) : NextResponse.redirect(new URL("/login",request.url));
   const token = request.cookies.get(`nexus_${scope}_access_token`)?.value;
   const profile = request.cookies.get(`nexus_${scope}_profile`)?.value;
@@ -53,10 +53,10 @@ export async function middleware(request) {
 
   if(scope === 'portal') {
     try {
-      if(!await validLease(token)) return NextResponse.redirect(new URL('/login',request.url));
+      if(!await validLease(token)) return denied();
       if(needsRefresh(token)) {
         const result=await refreshPortal(token,request.cookies.get('nexus_portal_refresh_token')?.value);
-        if(result.status===401) return NextResponse.redirect(new URL('/login',request.url));
+        if(result.status===401) return denied();
         if(result.status!==200) return new NextResponse('Autenticação temporariamente indisponível. Atualize a página.',{status:503});
         request.cookies.set('nexus_portal_access_token',result.data.access_token);
         request.cookies.set('nexus_portal_refresh_token',result.data.refresh_token);
@@ -70,5 +70,5 @@ export async function middleware(request) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/portal/:path*", "/api/admin/:path*", "/api/auth/admin-heartbeat"],
+  matcher: ["/admin/:path*", "/portal/:path*", "/api/admin/:path*", "/api/auth/admin-heartbeat", "/api/portal-sessions", "/api/auth/session"],
 };
