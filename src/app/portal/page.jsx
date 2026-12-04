@@ -16,7 +16,7 @@ function AccommodationWorkspace({onSaved}) {
  const [tab,setTab]=useState(accommodationTabs[0]);
  return <div className="hotel-accommodation-workspace"><nav className="hotel-inner-tabs" aria-label="Cadastros de acomodações">{accommodationTabs.map(t=><button type="button" key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);window.scrollTo(0,0);}}>{t}</button>)}</nav>{tab===accommodationTabs[0]?<Hotelaria kind="rooms" onSaved={onSaved}/>:<HotelCatalog key={tab} mode={tab} onSaved={onSaved}/>}</div>;
 }
-function GuestWorkspace({onSaved}) { const [tab,setTab]=useState("Hóspedes"); return <div><nav className="hotel-inner-tabs">{["Hóspedes","Motivos da viagem","Canais de captação"].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>setTab(t)}>{t}</button>)}</nav>{tab==="Hóspedes"?<Hotelaria kind="guests" onSaved={onSaved}/>:<HotelCatalog key={tab} mode={tab} onSaved={onSaved}/>}</div>; }
+function GuestWorkspace({onSaved}) { return <Hotelaria kind="guests" onSaved={onSaved}/>; }
 const HotelRates = dynamic(() => import("./hotel-rates"), { loading: () => <section className="client-panel">Carregando…</section> });
 import HotelMap from "./hotel-map";
 const OperationalProducts = dynamic(() => import("./operational-products"), { loading: () => <section className="client-panel">Carregando…</section> });
