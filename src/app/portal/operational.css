@@ -33,3 +33,5 @@
 .hotel-cadastro .inline-unit-form label input,.hotel-cadastro .inline-unit-form label select{width:100%;min-width:0}
 .hotel-cadastro .inline-unit-form button{width:auto;min-height:44px}
 @media(max-width:650px){.hotel-cadastro .hotel-records>div{grid-template-columns:minmax(0,1fr)}.hotel-cadastro .hotel-record-actions{justify-content:flex-start}.hotel-inner-tabs button{flex:1 1 130px}.hotel-cadastro .inline-unit-form label{flex-basis:100%}}
+
+.hotel-guest-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:16px 0}.hotel-guest-toolbar label{display:grid;gap:5px}.hotel-guest-toolbar label:first-child{flex:1;min-width:200px}.hotel-guest-dialog{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));padding:20px;border:1px solid #cbd5e1;border-radius:12px;background:white}.hotel-guest-dialog label{display:grid;gap:5px}.hotel-guest-dialog input,.hotel-guest-dialog select{width:100%}.hotel-cadastro input[readonly]{background:#eef2f6;color:#475569}
