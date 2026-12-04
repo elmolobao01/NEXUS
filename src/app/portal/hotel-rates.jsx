@@ -1,11 +1,12 @@
 "use client";
-import {useEffect,useState} from 'react';
+import {useEffect,useState,useRef} from 'react';
 const money=n=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 export default function HotelRates({mode,onSaved}){
  const [units,U]=useState([]),[unit,S]=useState(''),[items,I]=useState([]),[write,W]=useState(false),[category,C]=useState(''),[nightly,N]=useState(''),[busy,B]=useState(false),[message,M]=useState(''),[revision,V]=useState(0),[arrival,A]=useState(''),[departure,D]=useState('');
  const [classes,Q]=useState([]),[manage,G]=useState(false);
+ const autoLoaded=useRef(null);
  const url=`/api/portal/hotelaria?kind=rates&unit=${encodeURIComponent(unit)}`;
- useEffect(()=>{let live=true;B(true);I([]);W(false);fetch(url,{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.message);if(!live)return;U(d.units||[]);I(d.items||[]);Q(d.classifications||[]);G(!!d.manageCatalog);W(!!d.writable);if(!unit&&d.units?.length===1)S(d.units[0].id);}).catch(e=>{if(live)M(e.message);}).finally(()=>{if(live)B(false);});return()=>{live=false};},[url,revision]);
+ useEffect(()=>{if(autoLoaded.current?.url===url&&autoLoaded.current?.rev===revision){autoLoaded.current=null;return;}autoLoaded.current=null;let live=true;B(true);I([]);W(false);fetch(url,{cache:'no-store'}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.message);if(!live)return;U(d.units||[]);I(d.items||[]);Q(d.classifications||[]);G(!!d.manageCatalog);W(!!d.writable);if(!unit&&d.units?.length===1){const id=d.units[0].id;if(Array.isArray(d.items)){autoLoaded.current={url:url.replace("unit=","unit="+encodeURIComponent(id)),rev:revision};}S(id);}}).catch(e=>{if(live)M(e.message);}).finally(()=>{if(live)B(false);});return()=>{live=false};},[url,revision]);
  async function save(e){e.preventDefault();if(busy||!unit||!write)return;B(true);M('');try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({category,nightly})});const d=await r.json();if(!r.ok)throw Error(d.message);onSaved?.();C('');N('');M('Tarifa salva. Reservas anteriores permanecem inalteradas.');V(v=>v+1);}catch(e){M(e.message);B(false);}}
  async function lifecycle(i){if(!window.confirm(i.active?'Desativar tarifa?':'Reativar tarifa?'))return;B(true);try{const r=await fetch(url,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:i.id,action:i.active?'disable':'enable'})});const d=await r.json();if(!r.ok)throw Error(d.message);onSaved?.();V(v=>v+1);}catch(e){M(e.message);B(false);}}
  const nights=Math.max(0,(Date.parse(departure)-Date.parse(arrival))/86400000||0);
