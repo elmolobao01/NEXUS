@@ -2,7 +2,7 @@ import { validLease } from "@/lib/auth/portal-lease";
 import { commercialScope } from "@/lib/operational/scope.mjs";
 export const dynamic = "force-dynamic";
 const reply = (data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
-async function handle(request) {
+async function execute(request, mark) {
   const base=process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -12,27 +12,21 @@ async function handle(request) {
   try {
     const [lease,auth]=await Promise.all([validLease(token).catch(()=>false),fetch(`${base}/auth/v1/user`,{headers:{apikey:key,Authorization:`Bearer ${token}`},cache:"no-store"})]);
     if(!lease||!auth.ok) return reply({message:"Sessão inválida."},401);
+    mark("auth");
     const user=await auth.json();
     if(!user.id) return reply({message:"Sessão inválida."},401);
     const headers={apikey:service,Authorization:`Bearer ${service}`};
     async function rows(path){const r=await fetch(`${base}/rest/v1/${path}`,{headers,cache:"no-store"}); if(!r.ok) throw Error("Consulta indisponível"); const d=await r.json(); if(!Array.isArray(d)||d.length>=501) throw Error("Consulta incompleta"); return d;}
-    const profiles=await rows(`nexus_user_profiles?select=organization_id,profile&user_id=eq.${encodeURIComponent(user.id)}&active=eq.true&limit=501`);
-    if(profiles.length!==1||!["CLIENT_ADMIN","MANAGER","SUPERVISOR","OPERATOR","VIEWER"].includes(profiles[0].profile)||!profiles[0].organization_id) return reply({message:"Acesso não autorizado."},403);
-    const org=encodeURIComponent(profiles[0].organization_id);
-    const role=profiles[0].profile;
-    const [organizations,clients,allUnits,grants]=await Promise.all([
-      rows(`nexus_organizations?select=id&status=eq.active&id=eq.${org}`),
-      rows(`nexus_clients?select=id&organization_id=eq.${org}&status=eq.active&limit=501`),
-      rows(`nexus_organization_units?select=id,name&organization_id=eq.${org}&active=eq.true&order=name.asc&limit=501`),
-      ["CLIENT_ADMIN","MANAGER"].includes(role)?null:rows(`nexus_user_unit_access?select=unit_id&organization_id=eq.${org}&user_id=eq.${encodeURIComponent(user.id)}&active=eq.true&limit=501`)
-    ]);
-    if(organizations.length!==1) return reply({message:"Organização indisponível."},403);
-    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    const contracts=clients.length?await rows(`nexus_contracts?select=id,nexus_contract_items(nexus_products(id,code))&client_id=in.(${clients.map(c=>encodeURIComponent(c.id)).join(',')})&status=eq.active&start_date=lte.${today}&or=(end_date.is.null,end_date.gte.${today})&limit=501`):[];
-    const products=contracts.flatMap(c=>(c.nexus_contract_items||[]).map(i=>i.nexus_products).filter(Boolean));
-    const license=commercialScope(products).find(p=>p.family==='HOTELARIA');
+    const contextResponse=await fetch(`${base}/rest/v1/rpc/nexus_hotel_access_context`,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({p_user:user.id}),cache:'no-store'});
+    if(!contextResponse.ok) return reply({message:'Não foi possível consultar a contratação.'},503);
+    const context=await contextResponse.json();
+    mark('context');
+    if(!context?.organization_id||!['CLIENT_ADMIN','MANAGER','SUPERVISOR','OPERATOR','VIEWER'].includes(context.role)) return reply({message:'Acesso não autorizado.'},403);
+    const profiles=[{organization_id:context.organization_id}];
+    const org=encodeURIComponent(context.organization_id),role=context.role;
+    const license=commercialScope(context.products).find(p=>p.family==='HOTELARIA');
     if(!license) return reply({message:'Hotelaria não contratada.'},403);
-    const units=allUnits.filter(u=>!grants||grants.some(g=>g.unit_id===u.id));
+    const units=context.units;
     const q=new URL(request.url).searchParams;
     const kind=q.get('kind'); let unit=q.get('unit');
     if(request.method==='GET' && !unit && units.length===1) unit=units[0].id;
@@ -115,6 +109,14 @@ async function handle(request) {
   } catch {return reply({message:"Não foi possível consultar a contratação."},503);}
 }
 
+async function handle(request){
+  const start=performance.now(); let last=start; const timings=[];
+  const mark=name=>{const now=performance.now();timings.push(`${name};dur=${(now-last).toFixed(1)}`);last=now;};
+  const response=await execute(request,mark);
+  mark('operation'); timings.push(`total;dur=${(performance.now()-start).toFixed(1)}`);
+  response.headers.set('Server-Timing',timings.join(', '));
+  return response;
+}
 export const GET=handle;
 export const POST=handle;
 export const PATCH=handle;
