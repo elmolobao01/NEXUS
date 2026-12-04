@@ -84,12 +84,15 @@ async function handle(request) {
       if(b.action==='reserve'){b.rate_override=['CLIENT_ADMIN','MANAGER','SUPERVISOR'].includes(role)&&b.rate_override===true;}
       const r=await fetch(`${base}/rest/v1/rpc/nexus_hotel_operate`,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({p_org:profiles[0].organization_id,p_unit:unit,p_actor:user.id,p_action:request.method==='GET'?'list':b.action,p_data:b}),cache:'no-store'});
       const d=await r.json(); if(!r.ok)return reply({message:d.code==='23P01'?'Período indisponível.':d.code==='P0001'?d.message:'Operação não concluída.'},400);
-      return reply({...d,units,writable,unit,rateOverride:['CLIENT_ADMIN','MANAGER','SUPERVISOR'].includes(role)});
+      return reply({...d,...(request.method==='GET'?{travelOptions:(await catalog('list')).items.filter(c=>['travel_reason','channel'].includes(c.kind)&&c.active)}:{}),units,writable,unit,rateOverride:['CLIENT_ADMIN','MANAGER','SUPERVISOR'].includes(role)});
     }
     if(request.method==='GET') {
       const page=Number(q.get('page')||0); if(!Number.isSafeInteger(page)||page<0||page>100000) return reply({message:'Página inválida.'},400);
-      const data=await rows(`${table}?${filter}&select=*&order=name.asc,id.asc&limit=101&offset=${page*100}`);
-      return reply({items:data.slice(0,100),more:data.length>100,units,writable,manageCatalog,canDelete:role==='CLIENT_ADMIN',classifications:kind==='rooms'?(await catalog('list')).items:[],limit:license.limits.quartos});
+      const term=(q.get('search')||'').trim().slice(0,160).replace(/[*,()%"\\]/g,' '); const doc=term.replace(/[^a-zA-Z0-9]/g,'');
+      const search=kind==='guests'&&term?`&or=(name.ilike.*${encodeURIComponent(term)}*${doc?`,cpf.ilike.*${doc}*,rg.ilike.*${doc}*,document.ilike.*${doc}*`:''})`:'';
+      const state=kind==='guests'&&q.get('status')!=='all'?`&active=eq.${q.get('status')!=='inactive'}`:'';
+      const data=await rows(`${table}?${filter}${state}${search}&select=*&order=name.asc,id.asc&limit=101&offset=${page*100}`);
+      return reply({items:data.slice(0,100),more:data.length>100,units,writable,manageCatalog,canDelete:role==='CLIENT_ADMIN',classifications:(await catalog('list')).items,limit:license.limits.quartos});
     }
     if(!writable) return reply({message:'Perfil sem permissão de edição.'},403);
     if(request.headers.get('origin')!==new URL(request.url).origin) return reply({message:'Origem inválida.'},403);
@@ -97,7 +100,8 @@ async function handle(request) {
     const clean=(v,max)=>typeof v==='string'?v.trim().slice(0,max):'';
     const name=clean(b.name,160); if(!name) return reply({message:'Informe o nome.'},400);
     let payload={name};
-    if(kind==='guests') {const email=clean(b.email,254); if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({message:'E-mail inválido.'},400); payload={...payload,email:email||null,phone:clean(b.phone,40)||null,document:clean(b.document,60).replace(/[.\s/-]/g,'').toUpperCase()||null};}
+    if(kind==='guests') {const email=clean(b.email,254); if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({message:'E-mail inválido.'},400); const cpf=clean(b.cpf,30).replace(/\D/g,'');if(cpf&&(!/^\d{11}$/.test(cpf)||/^(\d)\1{10}$/.test(cpf)||[9,10].some(n=>{let sum=0;for(let i=0;i<n;i++)sum+=Number(cpf[i])*(n+1-i);return ((sum*10)%11)%10!==Number(cpf[n])})))return reply({message:'CPF inválido.'},400);
+      payload={...payload,email:email||null,phone:clean(b.phone,40)||null,cpf:cpf||null,rg:clean(b.rg,60).replace(/[.\s/-]/g,'').toUpperCase()||null,document:cpf||clean(b.document,60)||null,birth_date:b.birth_date||null,capture_channel_id:b.capture_channel_id||null};for(const k of ['cep','street','address_number','complement','district','city','uf','country','nationality','passport'])payload[k]=clean(b[k],160)||null;}
     else {const capacity=Number(b.capacity),category=clean(b.category,100); if(!category||!Number.isInteger(capacity)||capacity<1||capacity>100) return reply({message:'Informe categoria e capacidade válida.'},400);payload={...payload,category,capacity,accommodation_type:clean(b.accommodation_type,100),occupancy_type:clean(b.occupancy_type,100),floor:clean(b.floor,100)}; if(!payload.accommodation_type||!payload.occupancy_type||!payload.floor)return reply({message:"Selecione todas as classificações."},400);}
     let path=table, method=request.method;
     if(method==='PATCH'){if(!/^[0-9a-f-]{36}$/i.test(b.id||''))return reply({message:'Registro inválido.'},400);path+=`?${filter}&id=eq.${encodeURIComponent(b.id)}`;payload.updated_at=new Date().toISOString();}
