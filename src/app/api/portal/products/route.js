@@ -23,8 +23,10 @@ export async function GET(request) {
     if(organizations.length!==1) return reply({message:"Organização indisponível."},403);
     const clients=await rows(`nexus_clients?select=id&organization_id=eq.${org}&status=eq.active&limit=501`);
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bahia',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-    const contracts=clients.length?await rows(`nexus_contracts?select=id,nexus_contract_items(nexus_products(id,code))&client_id=in.(${clients.map(c=>encodeURIComponent(c.id)).join(',')})&status=eq.active&start_date=lte.${today}&or=(end_date.is.null,end_date.gte.${today})&limit=501`):[];
+    const contractQuery=clients.length?rows(`nexus_contracts?select=id,nexus_contract_items(nexus_products(id,code))&client_id=in.(${clients.map(c=>encodeURIComponent(c.id)).join(',')})&status=eq.active&start_date=lte.${today}&or=(end_date.is.null,end_date.gte.${today})&limit=501`):Promise.resolve([]);
+    const planQuery=fetch(`${base}/rest/v1/rpc/nexus_chatbot_entitlement`,{method:'POST',headers:{apikey:key,Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({p_organization_id:profiles[0].organization_id}),cache:'no-store'}).then(async r=>{if(!r.ok)return null;const plan=await r.json();return ['CHATBOT_BASIC','CHATBOT_AI'].includes(plan)?plan:'NONE';}).catch(()=>null);
+    const [contracts,chatPlan]=await Promise.all([contractQuery,planQuery]);
     const products=contracts.flatMap(c=>(c.nexus_contract_items||[]).map(i=>i.nexus_products).filter(Boolean));
-    return reply({products:commercialScope(products)});
+    return reply({products:commercialScope(products),chatPlan});
   } catch {return reply({message:"Não foi possível consultar a contratação."},503);}
 }
